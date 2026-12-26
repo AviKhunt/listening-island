@@ -1,0 +1,38 @@
+import type { Notice } from '../ui/notice';
+import type { Abilities } from './abilities';
+
+const OFFER_SECONDS = 40;
+
+const SUGGESTIONS = {
+  voice: { why: 'Mossback is humming because its voice has not been downloaded. It speaks real words once it has.', label: 'Download voice' },
+  mind: { why: 'Mossback only knows so many things by heart. With a language model running on your own graphics card, it can talk about anything.', label: 'Download it' },
+} as const;
+type Offered = keyof typeof SUGGESTIONS;
+
+/** Suggests downloads in quiet moments: each one once, one at a time, and the voice before anything else. */
+export class Offers {
+  private made: ReadonlySet<Offered> = new Set();
+  private missedMind = false;
+
+  constructor(private readonly abilities: Pick<Abilities, 'view' | 'fetch' | 'megabytesFor'>, private readonly notice: Notice) {}
+
+  /** Somebody asked something that a language model would have answered better. */
+  puzzled(): void {
+    this.missedMind = true;
+  }
+
+  /** `audible` says whether a voice could be heard at all. */
+  make(audible: boolean): void {
+    if (this.notice.waiting) return;
+    const next = audible && this.isOpen('voice') ? 'voice' : this.missedMind && this.isOpen('mind') ? 'mind' : null;
+    if (!next) return;
+    this.made = new Set([...this.made, next]);
+    const { why, label } = SUGGESTIONS[next];
+    this.notice.offer(why, { label: `${label}, ${this.abilities.megabytesFor(next)} MB`, act: () => void this.abilities.fetch(next) }, OFFER_SECONDS);
+  }
+
+  private isOpen(name: Offered): boolean {
+    const view = this.abilities.view().find((a) => a.name === name);
+    return view?.state === 'off' && view.blocked === null && !this.made.has(name);
+  }
+}

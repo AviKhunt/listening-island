@@ -1,0 +1,38 @@
+name: Feedback
+description: Tell me how your visit to the island went
+title: "Feedback: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for visiting. Everything you write here is public, so please leave out anything private that you told Mossback.
+  - type: textarea
+    id: visit
+    attributes:
+      label: How did it go?
+      description: What you said, what it answered, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Which browser and device did you use?
+      placeholder: Chrome on a Windows laptop
+  - type: dropdown
+    id: downloads
+    attributes:
+      label: What had you downloaded?
+      multiple: true
+      options:
+        - Nothing
+        - Open without the internet
+        - Speak in words
+        - Understand your voice
+        - Catch your meaning
+        - Talk about anything
+  - type: textarea
+    id: messages
+    attributes:
+      label: Did the browser show an error?
+      description: If you know how to open the console, please paste what it says.
+      render: text

@@ -1,0 +1,127 @@
+# Listening Island
+
+<a href="docs/film.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/mossback.jpg">
+    <img src="docs/awakening.webp" alt="The head of a giant turtle rises behind a green hill above the clouds, opens its eyes and says hello">
+  </picture>
+</a>
+
+The picture leads to a film of a whole visit. It is about a minute and a half long and has sound.
+
+High above the clouds there is an island that nobody has spoken to for a very long time. You say hello, the ground shakes, and the island turns out to be the back of a very old turtle called Mossback.
+
+Listening Island runs in a browser tab. You talk to the turtle out loud or by typing, it answers, and what you say changes the sky. It remembers your name and what you told it, and every memory grows a flower you can touch.
+
+There is no account, no server and no API key. Everything you see and hear is made by code while you watch. The island uses no 3D models, no textures and no sound files.
+
+The project also has a website. It shows what happens when you say something, plays the film and offers every download in one place.
+
+The caption under each picture is what you say to get there.
+
+| ![The turtle and the forest on its back drift past a purple nebula](docs/space.jpg) | ![The turtle swims under water between jellyfish and bubbles](docs/sea.jpg) |
+| :---: | :---: |
+| Take me to space | Dive into the ocean |
+| ![Stars spell the name Avi in front of green northern lights](docs/stars.jpg) | ![A whale dives past the turtle at sunset](docs/whale.jpg) |
+| Write my name in the stars | Bring the whale |
+| ![The forest on the turtle has turned orange and red in low sunlight](docs/autumn.jpg) | ![Paper lanterns rise around the turtle at dusk](docs/lanterns.jpg) |
+| Turn it to autumn | Release the lanterns |
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173 in Chrome. This is the website. The island is at http://localhost:5173/play/. You need Node 22 or newer.
+
+## Things to say
+
+| Say this | What happens |
+| --- | --- |
+| Let there be a thunderstorm | The weather turns. Snow, rain, fog and a clear sky work too |
+| Set the time to 6:30 am | The sun moves to where it belongs |
+| Turn it to autumn | The season changes, leaves and all |
+| Show me the northern lights | Also a rainbow, fireworks, lanterns or a meteor shower |
+| Bring the whale | Something large comes by |
+| Write my name in the stars | It does, once it knows your name |
+| Plant a tree | A tree grows where you stand |
+| Take me to space | You leave with the whole island |
+| Dive into the ocean | The same, in the other direction |
+| Show me all of you | You step back far enough to see the turtle |
+| Sing me a song | It sings |
+
+You can also just talk to it. Drag to look around, click the ground to walk, or use the arrow keys.
+
+The button in the corner opens a panel. There you can read what it remembers and what you talked about, delete either of them, and set the volume of the voice, the music and the weather.
+
+## How it works
+
+```mermaid
+flowchart LR
+  You -->|speak| Hearing
+  You -->|type| Mind
+  Hearing --> Mind
+  Mind <--> Memory
+  Mind -->|a wish| World
+  Mind -->|an answer| Voice
+```
+
+The turtle: Its body is described by distance functions and turned into a mesh in a background worker. The neck follows a curve and the head moves on damped springs.
+
+The clouds: Near clouds are ray marched. Far clouds are a layered mesh, which costs much less. Phones and headsets use the mesh everywhere.
+
+The mind: Wishes are understood by rules, so the sky answers at once. Prepared lines cover the common questions. A small optional model compares what you said with examples, so a wish in your own words works too. A language model, also optional, handles the rest.
+
+Serious things: When somebody sounds like they are in danger, the story stops and the page shows where to find real help. Word patterns look for this first, and the small model looks again once you have it. The language model never answers without that second look. This will not catch every sentence.
+
+The voice: A small neural voice speaks, and a second one an octave lower is added while it plays. Until you download it, Mossback hums and you read the words.
+
+The music: It is composed as you listen, with a different mood for dawn, day, dusk, night, rain, space and sea.
+
+Smooth pictures: Every shader is prepared and drawn once before it is needed, so the first snow does not stutter. On an Apple M3 Pro it holds 60 frames a second at 1440 by 860 on the highest setting.
+
+## Downloads
+
+Typing needs no download. The rest is offered one at a time, or all at once on the website. It is kept in the browser and runs on your own device. What you say never leaves it.
+
+| Part | Model | Size | Licence |
+| --- | --- | --- | --- |
+| Speaking | [phonon-31m-en](https://huggingface.co/onnx-community/phonon-31m-en-ONNX) | 42 MB | Apache 2.0 |
+| Hearing | [moonshine-base](https://huggingface.co/onnx-community/moonshine-base-ONNX) | 67 MB | MIT |
+| Meaning | [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) | 24 MB | Apache 2.0 |
+| Free conversation | [LFM2.5-1.2B-Instruct](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-ONNX) | 764 MB | LFM 1.0 |
+
+Free conversation brings the meaning model along if you do not have it yet.
+
+The island itself is 32 MB and can be downloaded too. A service worker then opens it without the internet, together with every model you have. You can also install it from the website, and it gets an icon like any other app. In the development server this download is switched off, so use `npm run build` and `npm run preview` to try it.
+
+## Tests
+
+```bash
+npm test
+npm run test:e2e
+```
+
+The first runs the unit tests. The second builds the site and visits it in Chrome, including a whole visit without a mouse, one on a phone and one in an emulated headset.
+
+## Limits
+
+Virtual reality: It works in an emulator. It has not been tried in a real headset yet.
+
+Browsers: It was tested in Chrome, in the engine Safari uses on a Mac and on a simulated iPhone. A real iPhone and Firefox have not been tried yet.
+
+Language: Mossback only speaks and understands English.
+
+Free conversation: The language model needs WebGPU and is not offered on phones.
+
+## Credits
+
+Drawing: [three.js](https://threejs.org), MIT.
+
+Running the models: [Transformers.js](https://github.com/huggingface/transformers.js), Apache 2.0, and [ONNX Runtime Web](https://onnxruntime.ai), MIT.
+
+Typefaces: Inknut Antiqua and Alegreya Sans, SIL Open Font License.
+
+The code is under the [MIT licence](LICENSE).

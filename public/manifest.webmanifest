@@ -1,0 +1,21 @@
+{
+  "name": "Listening Island",
+  "short_name": "Listening Island",
+  "description": "Talk to a turtle the size of an island. What you say changes the sky.",
+  "id": "./play/",
+  "start_url": "./play/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f221f",
+  "theme_color": "#0f221f",
+  "lang": "en",
+  "categories": ["entertainment", "games"],
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "./cover.jpg", "sizes": "1200x630", "type": "image/jpeg", "form_factor": "wide", "label": "The turtle swims over a sea of clouds with the island on its back" }
+  ]
+}

@@ -1,0 +1,249 @@
+/* What the island and its website share: the colours, the two typefaces and the controls. */
+
+/* Colours are taken from the island: shade under ferns, lichen, lantern light, mist. */
+:root {
+  --deep: 15 34 31;
+  --mist: #eef4ea;
+  --soft: #c5d3cb;
+  --lichen: #c9da8f;
+  --lantern: #ffc873;
+  --rose: #ffb3a1;
+  --telling: 'Inknut Antiqua', 'Iowan Old Style', Georgia, serif;
+  --plain: 'Alegreya Sans', 'Gill Sans', 'Trebuchet MS', sans-serif;
+  --edge: max(clamp(1.1rem, 3.5vw, 3rem), env(safe-area-inset-left));
+  /* Close to the letters it is nearly solid, so that they can be read over snow, and further out it melts into the picture. */
+  --shade: 0 0 0.12em rgb(var(--deep)), 0 0 0.22em rgb(var(--deep)), 0 0 0.3em rgb(var(--deep) / 0.9), 0 0 0.9em rgb(var(--deep) / 0.9), 0 0 1.4em rgb(var(--deep) / 0.7);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  color: var(--mist);
+  font: 400 1.125rem/1.45 var(--plain);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--lantern);
+  outline-offset: 3px;
+}
+
+/* Buttons are cut like the plates of the shell. */
+.scute,
+.hint,
+.ear,
+.opener,
+.said-by-visitor,
+.switch input {
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+}
+
+/* An outline would lose its corners too, so these light up instead. */
+.hint:focus-visible,
+.ear:focus-visible,
+.opener:focus-visible {
+  outline: none;
+  background: var(--lantern);
+  color: rgb(var(--deep));
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.scute {
+  --cut: 1.35rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 3.5rem;
+  padding: 0 2.3rem 0 2rem;
+}
+
+.scute:focus-visible {
+  outline: none;
+  background-color: var(--mist);
+}
+
+.scute:focus-visible span {
+  text-decoration: underline 3px;
+  text-underline-offset: 0.28em;
+}
+
+.scute-main {
+  background: linear-gradient(var(--mist), var(--mist)) no-repeat 0 0 / calc(var(--level, 0) * 100%) 100% var(--lantern);
+  color: rgb(var(--deep));
+  font-weight: 700;
+  font-size: 1.25rem;
+  transition: background-color 0.2s;
+}
+
+.scute-main:hover {
+  background-color: var(--mist);
+  filter: brightness(1.07);
+}
+
+/* The line is part of the button and not of its text, because Safari misplaces it under letters with several shadows. */
+.quiet {
+  --line: rgb(238 244 234 / 0.45);
+  padding: 0.75rem 0;
+  background: linear-gradient(var(--line), var(--line)) no-repeat 0 calc(100% - 0.75rem) / 100% 1.5px;
+  font-size: 1.15rem;
+}
+
+.quiet:hover {
+  --line: var(--lantern);
+}
+
+.said-by-mossback {
+  max-width: 34ch;
+  min-height: 1.5em;
+  font: 400 clamp(1.3rem, 2.7vw, 1.95rem) / 1.5 var(--telling);
+  letter-spacing: -0.012em;
+  transition: opacity 0.9s ease;
+}
+
+.said-by-mossback span {
+  display: inline-block;
+  opacity: 0;
+  animation: spoken 0.5s ease forwards;
+}
+
+@keyframes spoken {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+/* On a plate like the suggestions, because a suggestion that is chosen becomes the visitor's own words. */
+.said-by-visitor {
+  --cut: 0.8rem;
+  justify-self: start;
+  padding: 0.35rem 1.35rem;
+  background: rgb(var(--deep) / 0.76);
+  color: var(--lichen);
+  font-size: 1.2rem;
+  text-shadow: none;
+  transition: opacity 0.9s ease;
+}
+
+.hint {
+  --cut: 0.8rem;
+  min-height: 2.75rem;
+  padding: 0 1.35rem;
+  background: rgb(var(--deep) / 0.76);
+  font-size: 1.08rem;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.hint:hover {
+  background: var(--lantern);
+  color: rgb(var(--deep));
+}
+
+.memory,
+.ability,
+.switch,
+.volume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3rem;
+}
+
+.small {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 0.2rem;
+  color: var(--lantern);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.ability {
+  padding: 0.55rem 0;
+}
+
+.ability div {
+  display: grid;
+}
+
+.ability div span {
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.ability progress {
+  flex: none;
+  width: 6rem;
+  height: 0.5rem;
+  accent-color: var(--lantern);
+}
+
+.status {
+  color: var(--lichen);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The visitor's own few colours. Shapes cut out of a background would vanish, so they get borders instead. */
+@media (forced-colors: active) {
+  .quiet {
+    background: none;
+    text-decoration: underline;
+  }
+
+  .scute,
+  .hint {
+    border: 2px solid;
+    clip-path: none;
+  }
+
+  .scute:focus-visible,
+  .hint:focus-visible {
+    outline: 3px solid Highlight;
+  }
+}

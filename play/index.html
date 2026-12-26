@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Listening Island</title>
+    <meta name="description" content="High above the clouds there is an island that nobody has spoken to for a very long time. Say hello." />
+    <meta name="theme-color" content="#0f221f" />
+    <!-- What a shared link shows. The build adds the picture, once the site has an address. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Listening Island" />
+    <meta property="og:title" content="Listening Island" />
+    <meta property="og:description" content="High above the clouds there is an island that nobody has spoken to for a very long time. Say hello." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Something to read until the program has loaded. It then says the same in the same place. -->
+      <main class="sight">
+        <section class="title is-coming" aria-label="Welcome">
+          <h1>Listening Island</h1>
+          <p class="title-lead">High above the clouds there is an island that nobody has spoken to for a very long time.</p>
+          <noscript><p class="title-note">The island is drawn by your browser as you watch, so it needs JavaScript to be turned on.</p></noscript>
+          <div class="title-choices"><p class="title-late">This is taking a while. If nothing happens, check your connection and reload the page.</p><span class="scute"><svg width="24" height="24"></svg><span>Say hello</span></span><span class="quiet">Type instead</span></div>
+          <p class="title-note">Speaking downloads about 133 MB, once, and your voice never leaves this browser. Typing needs no download.</p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

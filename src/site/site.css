@@ -1,0 +1,718 @@
+@import '@fontsource/alegreya-sans/latin-400.css';
+@import '@fontsource/alegreya-sans/latin-500.css';
+@import '@fontsource/alegreya-sans/latin-700.css';
+@import '@fontsource/inknut-antiqua/latin-400.css';
+@import '@fontsource/inknut-antiqua/latin-500.css';
+@import '../ui/kit.css';
+
+/* The page goes down as you read it: from the morning sky through the clouds and the sea to the dark under the ferns. */
+.site {
+  --ink: rgb(var(--deep));
+  --cloud: #e9efe9;
+  --wide: 84rem;
+  --column: min(var(--wide), 100% - 2 * var(--edge));
+  background: var(--cloud);
+  color: var(--ink);
+  font-size: 1.2rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.site h1,
+.site h2,
+.site h3 {
+  font-family: var(--telling);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.site h2 {
+  font-size: clamp(1.85rem, 3.6vw, 2.9rem);
+  line-height: 1.35;
+}
+
+.site h3 {
+  font-size: 1.35rem;
+  line-height: 1.5;
+}
+
+.site a:not(.scute) {
+  color: inherit;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1.5px;
+}
+
+.site .quiet {
+  text-decoration: none;
+}
+
+.site .scute {
+  text-decoration: none;
+}
+
+.words {
+  display: grid;
+  gap: 1rem;
+  max-width: 36rem;
+}
+
+.skip {
+  position: absolute;
+  z-index: 3;
+  left: var(--edge);
+  top: -6rem;
+  padding: 0.6rem 1.2rem;
+  background: var(--ink);
+  color: var(--mist) !important;
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+/* On light ground the island's lantern yellow would be too pale for a control, so the ink of the page takes its place. */
+.hero .scute-main,
+.window .hint {
+  --lantern: rgb(var(--deep));
+}
+
+.hero .scute-main {
+  color: var(--mist);
+}
+
+.hero .scute-main:hover {
+  background-color: #1d4039;
+  filter: none;
+}
+
+.hero .scute-main:focus-visible {
+  background-color: #ffc873;
+  color: var(--ink);
+}
+
+.hero .quiet,
+.site .on-light {
+  --line: rgb(var(--deep) / 0.5);
+}
+
+.hero .quiet:hover {
+  --line: rgb(var(--deep));
+}
+
+.hero :focus-visible,
+.skies :focus-visible,
+.memory-of-you :focus-visible {
+  outline-color: var(--ink);
+}
+
+/* The first thing to see: an island, until it wakes. */
+.hero {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: clamp(1.4rem, 3.4svh, 2.2rem);
+  height: 100svh;
+  min-height: 34rem;
+  padding: 0 var(--edge) 4svh;
+  isolation: isolate;
+  overflow: clip;
+}
+
+.hero-view {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #cfdcd9;
+}
+
+.hero-view img,
+.hero-view video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 82% 60%;
+}
+
+/* The clouds of the picture become the ground of the page. */
+.hero-view::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 22%;
+  background: linear-gradient(transparent, var(--cloud));
+}
+
+.top {
+  position: absolute;
+  top: clamp(0.8rem, 2.6vw, 1.8rem);
+  right: var(--edge);
+  display: flex;
+  gap: clamp(1.2rem, 2.6vw, 2.2rem);
+  font-weight: 500;
+}
+
+.site .top a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration-color: transparent;
+}
+
+.site .top a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* One word on each line. */
+.hero h1 {
+  width: min-content;
+  font-size: clamp(3.4rem, 6.9vw, 7.4rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  margin: 0 0 0.2em -0.04em;
+}
+
+.lead {
+  max-width: 21ch;
+  font: 400 clamp(1.3rem, 1.9vw, 1.85rem) / 1.5 var(--telling);
+  letter-spacing: -0.015em;
+}
+
+.hero-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.8rem;
+  max-width: 30rem;
+}
+
+.hero-choices p {
+  flex-basis: 100%;
+  max-width: clamp(15rem, 24vw, 23rem);
+  font-weight: 500;
+}
+
+.still {
+  position: absolute;
+  z-index: 2;
+  right: var(--edge);
+  bottom: clamp(1rem, 3svh, 2rem);
+  min-height: 2.75rem;
+  font-size: 1.05rem;
+}
+
+/* Upright screens have the island in the middle, with words above it and what to do below. */
+@media (max-aspect-ratio: 1/1) {
+  .hero {
+    align-content: space-between;
+    padding: clamp(4.6rem, 12svh, 8rem) var(--edge) clamp(1.4rem, 4svh, 3rem);
+  }
+
+  .hero h1 {
+    font-size: min(16.2vw, 7rem);
+  }
+
+  .hero-choices p {
+    max-width: 23rem;
+  }
+
+  .hero-view img,
+  .hero-view video {
+    object-position: 50% 50%;
+  }
+
+  .still {
+    top: clamp(0.8rem, 2.6vw, 1.8rem);
+    right: auto;
+    bottom: auto;
+    left: var(--edge);
+  }
+}
+
+/* Where the words cannot keep off the trees, a little mist lies between them. */
+@media (max-width: 54rem) {
+  .lead {
+    text-shadow: 0 0 0.3em var(--cloud), 0 0 0.6em var(--cloud), 0 0 1.2em var(--cloud);
+  }
+}
+
+/* The smallest phones: the button keeps off the face, and the film has its link next to it already. */
+@media (max-width: 23.5rem) {
+  .lead {
+    font-size: 1.15rem;
+  }
+
+  .hero-choices {
+    gap: 0.4rem 1rem;
+  }
+
+  .hero .scute-main {
+    padding-inline: 1.35rem;
+    font-size: 1.15rem;
+  }
+
+  .top a[href='#film'] {
+    display: none !important;
+  }
+}
+
+/* One turtle, nine skies. */
+.skies {
+  display: grid;
+  gap: clamp(1.6rem, 3.5vw, 2.8rem);
+  width: var(--column);
+  margin: 0 auto;
+  padding: clamp(3rem, 6vw, 5.5rem) 0 clamp(4rem, 9vw, 8rem);
+}
+
+.window {
+  display: grid;
+  align-items: center;
+  gap: 1.3rem;
+}
+
+.view {
+  --cut: clamp(1.1rem, 4.4vw, 4rem);
+  position: relative;
+  aspect-ratio: 16 / 9;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+  background: var(--ink);
+  color: var(--mist);
+}
+
+/* The sky that comes lies over the one that goes, so that it never gets dark in between. */
+.sky {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0s 1.1s, visibility 0s 1.1s;
+}
+
+.window:has([value='hello']:checked) [data-sky='hello'],
+.window:has([value='snow']:checked) [data-sky='snow'],
+.window:has([value='autumn']:checked) [data-sky='autumn'],
+.window:has([value='whale']:checked) [data-sky='whale'],
+.window:has([value='lanterns']:checked) [data-sky='lanterns'],
+.window:has([value='stars']:checked) [data-sky='stars'],
+.window:has([value='aurora']:checked) [data-sky='aurora'],
+.window:has([value='space']:checked) [data-sky='space'],
+.window:has([value='sea']:checked) [data-sky='sea'] {
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1.1s ease;
+}
+
+.sky img,
+.sky video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 42% 50%;
+}
+
+.sky video {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.sky video.is-moving {
+  opacity: 1;
+}
+
+.sky figcaption {
+  position: absolute;
+  right: 4%;
+  bottom: 10%;
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  width: 37%;
+  text-shadow: var(--shade);
+}
+
+.sky .said-by-mossback {
+  font-size: clamp(1.05rem, 1.7vw, 1.55rem);
+}
+
+/* Light letters need a shadow over white clouds, dark ones do not. */
+.sky.bright figcaption {
+  color: var(--ink);
+  text-shadow: none;
+}
+
+.sentences {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  border: 0;
+  padding: 0;
+}
+
+.sentences .hint {
+  display: inline-flex;
+  align-items: center;
+  background: rgb(var(--deep) / 0.1);
+  cursor: pointer;
+}
+
+.sentences .hint:hover {
+  background: rgb(var(--deep) / 0.2);
+  color: inherit;
+}
+
+.sentences .hint:has(:checked) {
+  background: var(--ink);
+  color: var(--mist);
+}
+
+.sentences .hint:has(:focus-visible) {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.3em;
+}
+
+.sentences input {
+  position: absolute;
+  opacity: 0;
+}
+
+/* With room beside the picture, the sentences and the sky they change can be seen together. */
+@media (min-width: 68rem) {
+  .skies .words {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 2.6rem;
+    max-width: 58rem;
+  }
+
+  .window {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 2.6rem;
+  }
+
+  .sentences {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* On a phone the words would cover the face, so they get a place of their own under it. */
+@media (max-width: 44rem) {
+  .view {
+    display: grid;
+    aspect-ratio: auto;
+  }
+
+  .sky {
+    position: relative;
+    grid-area: 1 / 1;
+    padding: 100% 9% 1.8rem;
+    background: var(--ink);
+  }
+
+  .sky img,
+  .sky video {
+    height: auto;
+    aspect-ratio: 1;
+    mask-image: linear-gradient(#000 82%, transparent);
+  }
+
+  .sky figcaption,
+  .sky.bright figcaption {
+    position: static;
+    width: auto;
+    color: var(--mist);
+  }
+
+  .sky .said-by-visitor {
+    background: rgb(238 244 234 / 0.12);
+  }
+}
+
+/* What it knows about you. The picture has the shape of the plates that stand for memories in the game. */
+.memory-of-you {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+  width: var(--column);
+  margin: 0 auto;
+  padding-bottom: clamp(4rem, 11vw, 9rem);
+}
+
+.petal {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 6;
+  object-fit: cover;
+  clip-path: polygon(50% 0, 100% 14%, 100% 86%, 50% 100%, 0 86%, 0 14%);
+}
+
+.memory-of-you blockquote {
+  min-height: 0;
+  margin: 0.6rem 0;
+}
+
+@media (max-width: 48rem) {
+  .memory-of-you {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .petal {
+    width: min(100%, 24rem);
+  }
+
+  .memory-of-you .words {
+    grid-row: 1;
+  }
+}
+
+/* Under the surface. */
+.sea {
+  /* How far down the picture reaches. The colours behind it are the ones of its own water, so that nothing shows where it ends. */
+  --fall: min(56.25vw, 96svh);
+  display: grid;
+  justify-items: center;
+  background: linear-gradient(var(--cloud), #73d3d6 calc(var(--fall) * 0.24), #2092a0 calc(var(--fall) * 0.52), #02677f calc(var(--fall) * 0.76), #004b66 var(--fall), rgb(var(--deep)));
+  color: var(--mist);
+  padding-bottom: clamp(4rem, 10vw, 8rem);
+}
+
+.below {
+  position: relative;
+  width: 100%;
+  height: var(--fall);
+  mask-image: linear-gradient(transparent, #000 22%, #000 72%, transparent);
+}
+
+.below img,
+.below video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.below video {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.below video.is-moving {
+  opacity: 1;
+}
+
+.screening {
+  position: relative;
+  display: grid;
+  gap: 1.2rem clamp(2rem, 4.5vw, 4rem);
+  width: var(--column);
+  margin-top: clamp(-4rem, -4vw, -1rem);
+}
+
+.film {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: rgb(var(--deep));
+}
+
+.screening details p {
+  max-width: 38rem;
+  margin-top: 0.8rem;
+}
+
+@media (min-width: 64rem) {
+  .screening {
+    grid-template: 'words film' auto 'story film' 1fr / minmax(0, 18rem) minmax(0, 1fr);
+  }
+
+  .screening .words {
+    grid-area: words;
+  }
+
+  .film {
+    grid-area: film;
+  }
+
+  .screening details {
+    grid-area: story;
+  }
+}
+
+summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+/* At the bottom it looks like the panel of the game, because it does the same. */
+.take,
+.places,
+.making,
+.feedback,
+.foot {
+  background: rgb(var(--deep));
+  color: var(--mist);
+  padding-inline: max(var(--edge), (100% - var(--wide)) / 2);
+}
+
+.take {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 6vw, 6rem);
+  padding-block: clamp(3rem, 7vw, 5rem);
+}
+
+.take-all {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+  margin-top: 0.6rem;
+}
+
+.take-all p,
+.install {
+  color: var(--soft);
+}
+
+.install {
+  display: grid;
+  justify-items: start;
+}
+
+.take-list ul {
+  list-style: none;
+  padding: 0;
+}
+
+.places,
+.making {
+  display: grid;
+  gap: 1.8rem;
+  padding-block: clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.site dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.8rem clamp(2rem, 5vw, 4.5rem);
+}
+
+/* Four things: one, two or four in a row, but never three and one. */
+.site .making dl {
+  grid-template-columns: repeat(var(--in-a-row, 1), minmax(0, 1fr));
+}
+
+@media (min-width: 42rem) {
+  .making {
+    --in-a-row: 2;
+  }
+}
+
+@media (min-width: 74rem) {
+  .making {
+    --in-a-row: 4;
+  }
+}
+
+.site dt {
+  color: var(--lichen);
+  font-weight: 700;
+}
+
+.site dd {
+  max-width: 34rem;
+}
+
+.feedback {
+  display: grid;
+  gap: 1rem;
+  padding-block: clamp(2.5rem, 6vw, 4.5rem) clamp(4rem, 9vw, 7rem);
+}
+
+.feedback p {
+  max-width: 36rem;
+}
+
+.feedback-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.8rem;
+  margin-top: 0.8rem;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 2rem;
+  padding-block: 1.6rem max(2rem, env(safe-area-inset-bottom));
+  color: var(--soft);
+}
+
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.6rem;
+}
+
+/* Pages with nothing but text. */
+.letter {
+  display: grid;
+  gap: 1.1rem;
+  max-width: min(42rem, 100% - 2 * var(--edge));
+  margin: 0 auto;
+  padding: clamp(2rem, 6vw, 4.5rem) 0 clamp(4rem, 9vw, 7rem);
+}
+
+.letter h1 {
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
+  line-height: 1.3;
+}
+
+.letter h2 {
+  margin-top: 1.4rem;
+  font-size: 1.55rem;
+}
+
+@media (max-width: 52rem) {
+  .take {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .view,
+  .petal {
+    clip-path: none;
+  }
+
+  .sentences .hint:has(:checked) {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
+}
