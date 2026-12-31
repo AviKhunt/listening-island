@@ -83,35 +83,42 @@ html {
 
 /* On light ground the island's lantern yellow would be too pale for a control, so the ink of the page takes its place. */
 .hero .scute-main,
+.rehearsal .scute-main,
 .window .hint {
   --lantern: rgb(var(--deep));
 }
 
-.hero .scute-main {
+.hero .scute-main,
+.rehearsal .scute-main {
   color: var(--mist);
 }
 
-.hero .scute-main:hover {
+.hero .scute-main:hover,
+.rehearsal .scute-main:hover {
   background-color: #1d4039;
   filter: none;
 }
 
-.hero .scute-main:focus-visible {
+.hero .scute-main:focus-visible,
+.rehearsal .scute-main:focus-visible {
   background-color: #ffc873;
   color: var(--ink);
 }
 
 .hero .quiet,
+.rehearsal .quiet,
 .site .on-light {
   --line: rgb(var(--deep) / 0.5);
 }
 
-.hero .quiet:hover {
+.hero .quiet:hover,
+.rehearsal .quiet:hover {
   --line: rgb(var(--deep));
 }
 
 .hero :focus-visible,
 .skies :focus-visible,
+.rehearsal :focus-visible,
 .memory-of-you :focus-visible {
   outline-color: var(--ink);
 }
@@ -443,6 +450,36 @@ html {
 
   .sky .said-by-visitor {
     background: rgb(238 244 234 / 0.12);
+  }
+}
+
+/* The picture is the island as it is while somebody practices, so the numbers on it have to be readable. */
+.rehearsal {
+  display: grid;
+  gap: clamp(1.8rem, 4vw, 3rem);
+  width: var(--column);
+  margin: 0 auto;
+  padding-bottom: clamp(4rem, 11vw, 9rem);
+}
+
+.rehearsal img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rehearsal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.6rem;
+  margin-top: 0.4rem;
+}
+
+@media (min-width: 62rem) {
+  .rehearsal {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
   }
 }
 

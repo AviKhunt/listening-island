@@ -2,9 +2,15 @@ import type { Helper } from '../shared/helper';
 import { Listener, type Phrase } from './listener';
 import { HEARING_RATE, openMicrophone, type Microphone } from './microphone';
 
+/** When something was heard, in seconds that the microphone has been open for. */
+export interface Span {
+  readonly from: number;
+  readonly to: number;
+}
+
 export interface EarEvents {
   /** Somebody said something, and these are the words. */
-  heard(text: string): void;
+  heard(text: string, spoken: Span): void;
   /** Somebody made a sound that cannot be understood yet, because the hearing model has not arrived. */
   sound(): void;
   /** Whether somebody is talking right now. */
@@ -29,6 +35,10 @@ export class Ears {
   private wanted = false;
   private readonly listener = new Listener(HEARING_RATE);
   private wasHearing = false;
+  /** Counts the sound that came in, because the page may be late to look at it. */
+  private clock = 0;
+  /** What was heard and is still being written down. */
+  private writing: ReadonlySet<Promise<void>> = new Set();
 
   constructor(private readonly helper: Helper<Float32Array, string>, private readonly events: EarEvents) {}
 
@@ -36,8 +46,25 @@ export class Ears {
     return this.microphone !== null;
   }
 
+  /** Seconds that the microphone has been open for, as in every `Span`. */
+  get now(): number {
+    return this.clock;
+  }
+
   get level(): number {
     return this.open && !this.covered ? this.listener.level : 0;
+  }
+
+  /** Set while somebody gives a speech, which is not over after every sentence. */
+  set speech(on: boolean) {
+    this.listener.isSpeech = on;
+  }
+
+  /** Stops waiting for a pause, and settles once everything that was said so far has been passed on. */
+  async settled(): Promise<void> {
+    const phrase = this.listener.end();
+    if (phrase) this.write(phrase);
+    await Promise.all(this.writing);
   }
 
   /** However often this is asked, only one microphone is opened. */
@@ -52,6 +79,9 @@ export class Ears {
     this.wanted = false;
     this.microphone?.close();
     this.microphone = null;
+    // Somebody in the middle of a speech may only mean that it is over.
+    const lastWords = this.listener.isSpeech ? this.listener.end() : null;
+    if (lastWords) this.write(lastWords);
     this.listener.reset();
     this.tell(false);
   }
@@ -69,6 +99,7 @@ export class Ears {
   }
 
   private take(piece: Float32Array): void {
+    this.clock += piece.length / HEARING_RATE;
     if (this.covered) {
       this.listener.reset();
       this.tell(false);
@@ -76,7 +107,15 @@ export class Ears {
     }
     const phrase = this.listener.push(piece);
     this.tell(this.listener.hearing);
-    if (phrase) void this.understand(phrase);
+    if (phrase) this.write(phrase);
+  }
+
+  private write(phrase: Phrase): void {
+    const to = this.clock - phrase.silent;
+    const writing: Promise<void> = this.understand(phrase, { from: to - phrase.spoken, to }).finally(() => {
+      this.writing = new Set([...this.writing].filter((other) => other !== writing));
+    });
+    this.writing = new Set([...this.writing, writing]);
   }
 
   private tell(hearing: boolean): void {
@@ -85,14 +124,14 @@ export class Ears {
     this.events.hearing(hearing);
   }
 
-  private async understand({ sound, voiced }: Phrase): Promise<void> {
+  private async understand({ sound, voiced }: Phrase, spoken: Span): Promise<void> {
     if (this.helper.state !== 'ready') {
       this.events.sound();
       return;
     }
     try {
       for await (const text of this.helper.ask(sound, { transfer: [sound.buffer as ArrayBuffer] })) {
-        if (!wasNothing(text, voiced)) this.events.heard(text);
+        if (!wasNothing(text, voiced)) this.events.heard(text, spoken);
       }
     } catch (error) {
       console.warn('That could not be understood.', error);

@@ -1,19 +1,24 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { Creature } from '../creature/creature';
+import { mayBeGrave } from '../mind/brain';
 import { needsCare } from '../mind/care';
+import { mend } from '../mind/mend';
 import { changedElsewhere, forgetDiary, loadDiary, saveDiary } from '../mind/diary';
 import { arrive, emptyBook, type Book } from '../mind/memory';
 import { OfflineCopy } from '../offline/copy';
 import { surroundings } from '../offline/surroundings';
 import { MODELS } from '../shared/models';
 import { once } from '../shared/once';
+import { practiceIn } from '../practice/asking';
+import { Practice, type PracticeView } from '../practice/practice';
+import type { PracticeKind } from '../practice/questions';
 import { carve } from '../sculpt/carve';
 import { h } from '../ui/dom';
 import { SONG } from '../ui/captions';
 import { Overlay } from '../ui/overlay';
 import type { Settings } from '../ui/panel';
 import type { EarState } from '../ui/talk';
-import { Ears } from '../voice/ears';
+import { Ears, type Span } from '../voice/ears';
 import { whyNoMicrophone } from '../voice/microphone';
 import { Keepsakes } from '../world/keepsakes';
 import { WIDEST } from '../world/starwriting';
@@ -65,6 +70,9 @@ const UNPLUGGED = 'The microphone was unplugged or switched off. Connect it and 
 const NO_SOUND = 'This browser would not open its sound system. You can type instead.';
 const NO_ANSWER = 'The headset did not answer. Check that it is switched on and connected, then press again.';
 
+/** Whether it comes before everything else, also when it was typed in a hurry. */
+const isGrave = (text: string): boolean => needsCare(mend(text));
+
 export interface AppOptions {
   /** Asked for in the address, or null to choose by the device. */
   readonly quality: Quality['name'] | null;
@@ -73,6 +81,8 @@ export interface AppOptions {
   readonly mindBlocked: string | null;
   /** Whether a headset can be used from this browser. */
   readonly headset: boolean;
+  /** What to practice as soon as Mossback is awake, asked for in the address. */
+  readonly practice: PracticeKind | null;
 }
 
 /** What the board in the headset says about the microphone. */
@@ -96,6 +106,7 @@ export class App {
   private readonly abilities: Abilities;
   private readonly storeroom: Storeroom;
   private readonly conversation: Conversation;
+  private readonly practice: Practice;
   private readonly overlay: Overlay;
   private readonly ears: Ears;
   private readonly headset: Headset;
@@ -127,8 +138,9 @@ export class App {
   private remarks = 0;
   private last = 0;
   private readonly hasHeadset: boolean;
+  private readonly toPractice: PracticeKind | null;
 
-  constructor(private readonly root: HTMLElement, { quality, strain, mindBlocked, headset }: AppOptions) {
+  constructor(private readonly root: HTMLElement, { quality, strain, mindBlocked, headset, practice }: AppOptions) {
     this.graphics = new Graphics(quality, headset, strain);
     this.books = new Bookkeeper(this.shelf, {
       changed: (book) => this.showBook(book),
@@ -152,11 +164,19 @@ export class App {
     this.abilities = new Abilities(this.shelf, mindBlocked, () => this.showAbilities());
     this.storeroom = new Storeroom(this.abilities, new OfflineCopy(surroundings('../')), { putsAway: false, caches: window.caches, onChange: () => this.showAbilities() });
     this.conversation = new Conversation(this.company(), loadDiary(this.shelf));
+    this.practice = new Practice({
+      say: (text) => this.conversation.tell(text),
+      hush: () => this.sound?.speaker.hush(),
+      now: () => this.ears.now,
+      mayBeGrave: (text) => mayBeGrave(text, this.abilities.helpers().grasp),
+      settled: () => this.ears.settled(),
+      show: (view) => this.showPractice(view),
+      counted: (words) => this.overlay.practice.setCount(words),
+      light: (wishes) => this.light(wishes),
+      chance: Math.random,
+    });
     this.ears = new Ears(this.abilities.hearing, {
-      heard: (text) => {
-        this.overlay.herald.tell(`You said: ${text}`);
-        this.hear(text);
-      },
+      heard: (text, spoken) => this.hear(text, spoken),
       sound: () => this.hearNoise(),
       hearing: (now) => (this.hearingNow = now),
       lost: () => this.explain(UNPLUGGED),
@@ -176,11 +196,12 @@ export class App {
         panel: { forget: (id) => this.forget(id), forgetEverything: () => this.forgetEverything(), forgetTalk: () => this.letGo(), fetch: (name) => void this.storeroom.fetch(name), flip: (name, on) => this.change({ [name]: on }), tune: (name, volume) => this.change({ [name]: volume }), enterVr: () => void this.enterVr() },
         turn: (left, up) => this.turnBy(left * TURN_STEP, up * TILT_STEP),
       },
-      { name: this.books.book.name, megabytes: this.abilities.megabytesToTalk },
+      { name: this.books.book.name, megabytes: this.abilities.megabytesToTalk, practice: practice !== null },
       this.settings,
     );
     this.offers = new Offers(this.abilities, this.overlay.notice);
     this.hasHeadset = headset;
+    this.toPractice = practice;
     this.calmDown();
   }
 
@@ -333,27 +354,60 @@ export class App {
     this.refresh();
     this.suggest([]);
     this.overlay.showTalk(true);
-    await this.conversation.greet(this.first);
+    const kind = this.toPractice ?? this.first.map(practiceIn).find((asked) => asked !== null) ?? null;
+    await (kind && !this.first.some(isGrave) ? this.practice.begin(kind) : this.conversation.greet(this.first));
   }
 
   // Talking
 
-  private hear(text: string): void {
-    if (needsCare(text)) this.offerHelp();
+  /** `spoken` is null for something that was typed. */
+  private hear(said: string, spoken: Span | null = null): void {
+    const whole = this.practice.completing(said);
+    const text = isGrave(whole) && !isGrave(said) ? whole : said;
+    const needsHelp = isGrave(text);
+    if (needsHelp) this.offerHelp();
+    this.remarks = 0;
+    // An answer is measured and nothing else, and a screen reader would talk into it.
+    if (this.state === 'awake' && !needsHelp && this.practice.hear({ text, spoken })) {
+      if (this.practice.listening) this.stage.creature?.act('nod');
+      return;
+    }
+    if (spoken) this.overlay.herald.tell(`You said: ${said}`);
     if (this.state !== 'awake') {
       this.first = [...this.first, text];
       void this.wake();
       return;
     }
-    this.remarks = 0;
     this.tried = new Set([...this.tried, text]);
-    void this.conversation.hear(text);
+    const kind = needsHelp ? null : practiceIn(text);
+    void (kind ? this.practice.begin(kind) : this.conversation.hear(text));
+  }
+
+  // Practicing
+
+  private showPractice(view: PracticeView | null): void {
+    const { overlay, sound, practice } = this;
+    const isListening = view?.state === 'listening';
+    overlay.practice.show(view);
+    overlay.talk.expectAnswers(view !== null && view.state !== 'review');
+    this.ears.speech = isListening;
+    sound?.room.speaking(isListening);
+    if (isListening) overlay.herald.tell('Your turn. Speak or type your answer, and then choose “I am done”.');
+    if (view?.state === 'review') overlay.herald.tell('The results are in the region called Practice.');
+    this.suggest(view ? practice.choices : hintsFor(this.world, this.tried, Math.random));
+  }
+
+  /** Changes the sky without a word, because somebody is speaking. */
+  private light(wishes: readonly Wish[]): void {
+    if (wishes.length === 0) return;
+    this.world = applyAll(this.world, wishes);
+    this.refresh();
   }
 
   /** A voice, but no way yet to know what it said. */
   private hearNoise(): void {
     if (this.state === 'asleep') void this.wake();
-    else if (this.state === 'awake') this.overlay.notice.show('Mossback heard you, but is still learning to understand speech. Type your answer for now.');
+    else if (this.state === 'awake' && !this.practice.active) this.overlay.notice.show('Mossback heard you, but is still learning to understand speech. Type your answer for now.');
   }
 
   private company(): Company {
@@ -383,9 +437,13 @@ export class App {
         [this.overlay.captions, this.headset].forEach((place) => place.settle());
         this.refresh();
         if (this.overlay.notice.helping) return;
+        if (this.practice.active) {
+          this.suggest(this.practice.choices);
+          return;
+        }
         const { waitingForName, waitingForAnswer } = this.conversation;
         this.suggest(waitingForName ? ['I would rather not say'] : waitingForAnswer ? HEAVY_OR_NOT : hintsFor(this.world, this.tried, Math.random));
-        if (!waitingForAnswer) void this.timeline.wait(OFFER_AFTER_SECONDS).then(() => this.conversation.talking || this.offers.make(this.sound !== null));
+        if (!waitingForAnswer) void this.timeline.wait(OFFER_AFTER_SECONDS).then(() => this.conversation.talking || this.practice.active || this.offers.make(this.sound !== null));
       },
       offerHelp: () => this.offerHelp(),
       puzzled: () => this.offers.puzzled(),
@@ -408,6 +466,7 @@ export class App {
 
   /** The numbers come before waking up, before any answer, and before whatever was open. Until they are put away, nothing else asks for attention. */
   private offerHelp(): void {
+    this.practice.leave();
     if (this.overlay.panel.isOpen) this.overlay.panel.close();
     this.overlay.notice.help();
     this.world = hush(this.world);
@@ -463,6 +522,7 @@ export class App {
   /** Something was forgotten from outside the conversation, so the conversation has to let go of it too. */
   private letGo(): void {
     this.sound?.speaker.hush();
+    this.practice.leave();
     this.conversation.forget();
   }
 
@@ -470,6 +530,7 @@ export class App {
   private letGoToo(): void {
     const rest = loadDiary(this.shelf);
     this.sound?.speaker.hush();
+    this.practice.leave();
     this.conversation.letGo(rest);
     this.overlay.panel.showTalk(rest);
     this.wipe();
@@ -591,6 +652,8 @@ export class App {
   }
 
   private choose(target: Target): void {
+    // Whoever is speaking should not be spoken to.
+    if (this.practice.busy && (target.kind === 'head' || target.kind === 'memory')) return;
     if (target.kind === 'head') void this.conversation.touched();
     else if (target.kind === 'memory') void this.conversation.recall(target.memory);
     else if (target.kind === 'water') {
@@ -684,6 +747,7 @@ export class App {
       overlay.talk.setLevel(ears.level);
       overlay.talk.setEar(ear, learned);
     }
+    if (this.practice.active) overlay.practice.setEar(ear, learned);
     this.headset.tell(noteFor(ear, learned));
     this.headset.pin(overlay.notice.helping);
     this.remark();
@@ -699,7 +763,7 @@ export class App {
   /** Breaks a long silence, a few times at most. */
   private remark(): void {
     const { conversation, overlay } = this;
-    if (this.state !== 'awake' || this.remarks >= MOST_REMARKS || conversation.talking || conversation.waitingForAnswer) return;
+    if (this.state !== 'awake' || this.remarks >= MOST_REMARKS || this.practice.active || conversation.talking || conversation.waitingForAnswer) return;
     if (overlay.panel.isOpen || overlay.talk.composing || overlay.notice.helping) return;
     if (Date.now() - conversation.lastWords < IDLE_SECONDS * 1000 * (this.remarks + 1)) return;
     this.remarks++;

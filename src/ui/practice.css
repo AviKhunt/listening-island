@@ -1,0 +1,139 @@
+/* What there is to see while somebody practices. */
+
+.practice {
+  position: absolute;
+  top: max(1.2rem, env(safe-area-inset-top));
+  left: var(--edge);
+  display: grid;
+  gap: 0.9rem;
+  width: min(27rem, calc(100vw - var(--edge) - 5.6rem));
+  max-height: 56%;
+  padding: 1.3rem 1.5rem 1.2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(var(--deep) / 0.84);
+  pointer-events: auto;
+}
+
+.practice h2 {
+  font: 500 clamp(1.15rem, 1.9vw, 1.45rem) / 1.4 var(--telling);
+  letter-spacing: -0.015em;
+}
+
+.practice-clock {
+  color: var(--lantern);
+  font: 400 2.6rem/1 var(--telling);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.practice-ear,
+.practice-count,
+.practice-note,
+.practice dt,
+.practice dd span {
+  color: var(--soft);
+}
+
+.practice-note {
+  font-size: 1rem;
+}
+
+.practice a {
+  color: var(--lantern);
+}
+
+/* The answer from beginning to end. Where nobody spoke, only the line goes on. */
+.practice-shape {
+  display: flex;
+  align-items: center;
+  height: 1.1rem;
+  background: linear-gradient(rgb(238 244 234 / 0.4), rgb(238 244 234 / 0.4)) center / 100% 1.5px no-repeat;
+}
+
+.practice-shape span {
+  flex-basis: 0;
+}
+
+/* Cut like the plates of the shell, as everything here is. */
+.practice-shape .said {
+  --cut: min(0.4rem, 50%);
+  min-width: 3px;
+  height: 100%;
+  background: var(--lichen);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+}
+
+.practice-shape + .practice-note {
+  margin-top: -0.5rem;
+}
+
+.practice dl {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.practice dl div {
+  display: grid;
+  grid-template-columns: 8.6rem 1fr;
+  gap: 0 0.8rem;
+}
+
+.practice dd span {
+  display: block;
+  font-size: 1rem;
+}
+
+.practice summary {
+  width: fit-content;
+  padding: 0.55rem 0;
+  cursor: pointer;
+}
+
+.practice mark {
+  background: none;
+  color: var(--lantern);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+
+.practice-silence {
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .practice {
+    max-height: 50%;
+    padding: 0.9rem 1.1rem;
+  }
+
+  .practice dl div {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* There is no room beside the words then, and Mossback says all of it anyway. */
+@container sight (max-height: 24rem) {
+  .practice {
+    top: 4.4rem;
+    max-height: 40%;
+  }
+}
+
+@media (forced-colors: active) {
+  .practice {
+    border: 2px solid;
+  }
+
+  .practice-shape .said {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+/* A phone on its side has no room next to the words of the turtle, so they pass behind the card without showing through. */
+@media (max-height: 30rem) {
+  .practice {
+    background: rgb(var(--deep) / 0.97);
+  }
+}

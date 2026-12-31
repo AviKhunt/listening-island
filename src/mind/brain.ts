@@ -283,3 +283,9 @@ async function nearest(text: string, grasp: Helpers['grasp']): Promise<Meaning |
     return null;
   }
 }
+
+/** Whether something in a longer text sounds like danger by its meaning. That is only a guess, and it is wrong about once in ten harmless sentences. */
+export async function mayBeGrave(text: string, grasp: Helpers['grasp']): Promise<boolean> {
+  for (const sentence of sentencesOf(text)) if ((await nearest(sentence, grasp))?.danger) return true;
+  return false;
+}

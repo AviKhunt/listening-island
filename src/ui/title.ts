@@ -11,6 +11,8 @@ export interface TitleFacts {
   readonly name: string | null;
   /** Size of the download that speaking needs, or 0 when it is already here. */
   readonly megabytes: number;
+  /** Whether they came here to practice. */
+  readonly practice?: boolean;
 }
 
 /** The first thing anyone sees: an island, a name, and an invitation. */
@@ -22,7 +24,8 @@ export class Title {
   private readonly note: HTMLElement;
   private readonly lead = h('p', { class: 'title-lead' });
 
-  constructor(choices: TitleChoices, { name, megabytes }: TitleFacts) {
+  constructor(choices: TitleChoices, private readonly facts: TitleFacts) {
+    const { name, megabytes } = facts;
     this.speakLabel = h('span', {}, 'Say hello');
     this.speak = h('button', { class: 'scute scute-main', type: 'button', onclick: () => choices.speak() }, icon('microphone'), this.speakLabel);
     this.vr = h('button', { class: 'quiet', type: 'button', hidden: true, onclick: () => choices.enterVr() }, 'Enter in VR');
@@ -39,6 +42,10 @@ export class Title {
   }
 
   greet(name: string | null): void {
+    if (this.facts.practice) {
+      this.lead.textContent = 'Wake the turtle and practice out loud. It asks, it listens, and it tells you how you sounded.';
+      return;
+    }
     this.lead.replaceChildren(...(name
       ? ['The island is where you left it, ', h('bdi', {}, name), '. It has gone back to sleep.']
       : ['High above the clouds there is an island that nobody has spoken to for a very long time.']));

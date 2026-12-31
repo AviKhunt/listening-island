@@ -54,6 +54,17 @@ describe('what was said', () => {
     expect(lastNoted(c)[1].content).toBe('make it snow');
   });
 
+  test('does not hold what was only said to somebody who practices', async () => {
+    const { c, said } = company({ name: 'Avi' });
+    const talk = new Conversation(c);
+    await talk.hear('make it snow');
+    const before = lastNoted(c);
+    await talk.tell('Tell me about yourself.');
+    expect(said.at(-1)).toBe('Tell me about yourself.');
+    expect(lastNoted(c)).toEqual(before);
+    expect(talk.talking).toBe(false);
+  });
+
   test('goes on from the last visit', async () => {
     const { heard, helpers } = listener();
     const { c } = company({ name: 'Avi' }, helpers);

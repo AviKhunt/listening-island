@@ -8,7 +8,8 @@ export interface TalkEvents {
   toggleMicrophone(): void;
 }
 
-const LONGEST = 300;
+/** Letters that fit into a remark, and into an answer that somebody practices. */
+const [LONGEST, LONGEST_ANSWER] = [300, 2000];
 
 const PLACEHOLDERS: Readonly<Record<EarState, string>> = {
   off: 'Say something', learning: 'Learning to hear', listening: 'Listening. Speak, or type here', hearing: 'I can hear you', covered: 'Say something',
@@ -43,6 +44,11 @@ export class TalkBar {
   resume(): void {
     if (matchMedia('(pointer: fine)').matches) this.focus();
     else rest(this.hints);
+  }
+
+  /** Whether whole answers are written here, and not only remarks. */
+  expectAnswers(on: boolean): void {
+    this.field.maxLength = on ? LONGEST_ANSWER : LONGEST;
   }
 
   setHints(hints: readonly string[]): void {

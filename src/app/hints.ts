@@ -2,6 +2,8 @@ import type { World } from '../world/state';
 
 const SHOWN = 3;
 
+/** The useful one, which nobody would guess. */
+const PRACTICE = 'Practice an interview';
 const AT_HOME: readonly string[] = [
   'How big are you?', 'Take me to space', 'Make it snow', 'I had a hard day', 'Call the whale', 'Show me the northern lights', 'Dive under the sea', 'Tell me a story', 'Show me the pond',
   'Turn it to autumn', 'Sing to me', 'Bring a thunderstorm', 'Plant a cherry tree', 'Light the lanterns', 'What do you remember about me?', 'Write hello in the stars', 'Make it morning', 'Are you real?',
@@ -23,5 +25,6 @@ export function hintsFor(world: World, tried: ReadonlySet<string>, chance: () =>
   const untried = possible.filter((h) => !tried.has(h));
   const from = untried.length >= SHOWN ? untried : possible;
   const start = Math.floor(chance() * Math.min(3, from.length));
-  return [...back, ...from.slice(start), ...from.slice(0, start)].slice(0, SHOWN);
+  const useful = world.realm !== 'sky' || tried.has(PRACTICE) ? [] : [PRACTICE];
+  return [...back, ...useful, ...from.slice(start), ...from.slice(0, start)].slice(0, SHOWN);
 }

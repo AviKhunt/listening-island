@@ -308,6 +308,12 @@ describe('the title', () => {
     expect(title.element.textContent).toContain('Maya');
   });
 
+  test('tells whoever came to practice what will happen, by name or not', () => {
+    const title = new Title(choices, { name: null, megabytes: 0, practice: true });
+    title.greet('Maya');
+    expect(title.element.textContent).toContain('practice out loud');
+  });
+
   test('explains a problem and lets them try again', () => {
     const title = new Title(choices, { name: null, megabytes: 0 });
     title.listening();

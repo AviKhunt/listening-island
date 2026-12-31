@@ -205,13 +205,19 @@ export class Conversation {
     yield question;
   }
 
-  private async speak(text: string, feeling: FeelingName = 'tender'): Promise<void> {
+  /** Says something that has nothing to do with the conversation, and is not kept with it. */
+  tell(text: string): Promise<void> {
+    this.asked = false;
+    return this.speak(text, 'calm', false);
+  }
+
+  private async speak(text: string, feeling: FeelingName = 'tender', isKept = true): Promise<void> {
     const turn = this.begin();
     const { forgettings } = this;
     try {
       this.company.feel(feeling);
       const said = await this.say(turn, this.untilInterrupted(turn, one(text)));
-      this.note(turn, forgettings, [{ role: 'assistant', content: said }]);
+      this.note(turn, forgettings, isKept ? [{ role: 'assistant', content: said }] : []);
     } finally {
       this.end(turn);
     }

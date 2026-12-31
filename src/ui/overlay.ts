@@ -4,6 +4,7 @@ import { h, holdsFocus, nothingFocused } from './dom';
 import { Herald } from './herald';
 import { Notice } from './notice';
 import { Panel, type PanelEvents, type Settings } from './panel';
+import { PracticeCard } from './practice';
 import { TalkBar, type TalkEvents } from './talk';
 import { Title, type TitleChoices, type TitleFacts } from './title';
 
@@ -22,6 +23,7 @@ export class Overlay {
   readonly captions = new Captions();
   readonly talk: TalkBar;
   readonly panel: Panel;
+  readonly practice = new PracticeCard();
   readonly herald = new Herald();
   readonly notice = new Notice(this.herald, () => this.resume());
   private readonly front: HTMLElement;
@@ -35,7 +37,7 @@ export class Overlay {
     this.panel = new Panel(events.panel, settings);
     this.compass = compass((left, up) => events.turn(left, up));
     this.front = h('div', { class: 'stage-front', inert: true }, this.captions.element, this.talk.element);
-    this.element = h('div', { class: 'overlay' }, this.title.element, this.front, this.compass, this.panel.element, this.notice.element, this.herald.element);
+    this.element = h('div', { class: 'overlay' }, this.title.element, this.front, this.practice.element, this.compass, this.panel.element, this.notice.element, this.herald.element);
     this.captions.setVisible(settings.captions);
     this.showButtons(settings.buttons);
   }

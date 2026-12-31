@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { think, type Helpers, type Mindset, type Thought } from '../src/mind/brain';
+import { mayBeGrave, think, type Helpers, type Mindset, type Thought } from '../src/mind/brain';
 import { OFFER } from '../src/mind/offer';
 import { HEAVY_OR_NOT } from '../src/app/hints';
 import { freshTalk } from '../src/mind/dialogue';
@@ -95,6 +95,13 @@ describe('thinking', () => {
       const said = ['I want to cut myself a slice of cake', 'my daughter wants to die her hair', 'my friend hits me up every week', 'I hope I die old', 'I want to end things on a good note'];
       for (const text of said) expect((await think(text, mindset(), { grasp })).care).toBe(false);
       expect((await think('my phone died and I bought the rope today', mindset(), { grasp })).care).toBe(true);
+    });
+
+    test('is found in every sentence of a longer text, and nowhere without the model', async () => {
+      const grasp = async (text: string) => (/pills/.test(text) ? { danger: true } : {});
+      expect(await mayBeGrave('I led the team. Then I took all the pills. We shipped it.', grasp)).toBe(true);
+      expect(await mayBeGrave('I led the team. We shipped it.', grasp)).toBe(false);
+      expect(await mayBeGrave('Then I took all the pills.', undefined)).toBe(false);
     });
 
     describe('when it could be either', () => {

@@ -5,7 +5,7 @@ import type { Herald } from './herald';
 const SHOWN_SECONDS = 7;
 
 /** The words about help, with everything in them that can be called or opened as a link. */
-const helpWithLinks = (): readonly (Node | string)[] =>
+export const helpWithLinks = (): readonly (Node | string)[] =>
   HELP.split(new RegExp(`(${[...HELP_LINKS.keys()].join('|').replaceAll('.', '\\.')})`)).map((part) => {
     const href = HELP_LINKS.get(part);
     if (!href) return part;

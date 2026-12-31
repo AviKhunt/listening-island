@@ -5,6 +5,8 @@ const QUIETEST_SPEECH = 0.011;
 const NOISE_WINDOW_SECONDS = 2.5;
 const LEAD_SECONDS = 0.3;
 const PAUSE_SECONDS = 0.75;
+/** In a speech nobody waits for an answer, so after a few sentences any breath is a good place to begin a new phrase. */
+const [WELL_UNDER_WAY, A_BREATH] = [7, 0.25];
 const SHORTEST_SECONDS = 0.25;
 const LONGEST_SECONDS = 14;
 
@@ -29,6 +31,10 @@ export interface Phrase {
   readonly sound: Float32Array;
   /** Seconds of actual speech in it, without the silence around it. */
   readonly voiced: number;
+  /** Seconds from its first sound to its last. */
+  readonly spoken: number;
+  /** Seconds of silence after it. */
+  readonly silent: number;
 }
 
 /**
@@ -38,6 +44,8 @@ export interface Phrase {
 export class Listener {
   /** How loud it is now, 0..1, for the microphone button. */
   level = 0;
+  /** Somebody is giving a speech, and will not stop after every sentence. */
+  isSpeech = false;
   private recent: { readonly level: number; readonly seconds: number }[] = [];
   private before: Float32Array[] = [];
   private phrase: Float32Array[] = [];
@@ -68,7 +76,8 @@ export class Listener {
     this.length += seconds;
     this.voiced += loud ? seconds : 0;
     this.silent = loud ? 0 : this.silent + seconds;
-    return this.silent >= PAUSE_SECONDS || this.length >= LONGEST_SECONDS ? this.end() : null;
+    const pause = this.isSpeech && this.length >= WELL_UNDER_WAY ? A_BREATH : PAUSE_SECONDS;
+    return this.silent >= pause || this.length >= LONGEST_SECONDS ? this.end() : null;
   }
 
   /** Forgets anything half-heard, for example when Mossback starts to speak. */
@@ -78,8 +87,10 @@ export class Listener {
     this.voiced = this.silent = this.length = 0;
   }
 
-  private end(): Phrase | null {
-    const phrase = this.voiced >= SHORTEST_SECONDS ? { sound: join(this.phrase), voiced: this.voiced } : null;
+  /** Whatever was heard so far, even if nobody has paused yet. */
+  end(): Phrase | null {
+    const { voiced, silent } = this;
+    const phrase = voiced >= SHORTEST_SECONDS ? { sound: join(this.phrase), voiced, silent, spoken: this.length - silent } : null;
     this.reset();
     return phrase;
   }

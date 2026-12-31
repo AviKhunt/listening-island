@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Helper } from '../src/shared/helper';
-import { Ears } from '../src/voice/ears';
+import { Ears, type Span } from '../src/voice/ears';
 import { HEARING_RATE } from '../src/voice/microphone';
 
 const microphone = vi.hoisted(() => ({
@@ -55,7 +55,7 @@ describe('listening', () => {
     expect(events.hearing).toHaveBeenLastCalledWith(true);
     expect(events.heard).not.toHaveBeenCalled();
     silence(1.5);
-    await vi.waitFor(() => expect(events.heard).toHaveBeenCalledWith('Make it snow.'));
+    await vi.waitFor(() => expect(events.heard).toHaveBeenCalledWith('Make it snow.', expect.anything()));
     expect(events.hearing).toHaveBeenLastCalledWith(false);
   });
 
@@ -90,6 +90,60 @@ describe('listening', () => {
     silence(1.5);
     expect(events.sound).toHaveBeenCalledOnce();
     expect(events.heard).not.toHaveBeenCalled();
+  });
+
+  test('knows when something was said, and not when it was understood', async () => {
+    const { ears, events } = setting('I am a baker.');
+    await open(ears);
+    voice(2);
+    silence(3);
+    voice(1);
+    silence(1.5);
+    await vi.waitFor(() => expect(events.heard).toHaveBeenCalledTimes(2));
+    const [first, second] = events.heard.mock.calls.map(([, spoken]) => spoken as Span);
+    expect(first.to - first.from).toBeCloseTo(2, 0.9);
+    expect(second.from - first.to, 'the silence in between').toBeCloseTo(3, 0.9);
+  });
+
+  test('writes down the last words at once when nobody wants to wait for a pause', async () => {
+    const { ears, events } = setting('And that is how it ended.');
+    await open(ears);
+    voice(1.2);
+    expect(events.heard).not.toHaveBeenCalled();
+    await ears.settled();
+    expect(events.heard).toHaveBeenCalledOnce();
+    await ears.settled();
+    expect(events.heard).toHaveBeenCalledOnce();
+  });
+
+  test('switching the microphone off in a speech keeps the last words, and in a conversation it does not', async () => {
+    const { ears, events } = setting('And that is how it ended.');
+    await open(ears);
+    ears.speech = true;
+    voice(1.2);
+    ears.stop();
+    await vi.waitFor(() => expect(events.heard).toHaveBeenCalledOnce());
+    await open(ears);
+    ears.speech = false;
+    voice(1.2);
+    ears.stop();
+    await ears.settled();
+    expect(events.heard).toHaveBeenCalledOnce();
+  });
+
+  test('a speech is cut at a breath, and never in the middle of a word', async () => {
+    const { ears, asked } = setting('And then we built it again.');
+    await open(ears);
+    const sentence = (): void => {
+      for (let word = 0; word < 10; word++) (voice(0.3), silence(0.1));
+      silence(0.3);
+    };
+    ears.speech = true;
+    for (let n = 0; n < 4; n++) sentence();
+    expect(asked).toHaveLength(2);
+    ears.speech = false;
+    for (let n = 0; n < 2; n++) sentence();
+    expect(asked, 'but a conversation waits for a real pause').toHaveLength(2);
   });
 
   test('closing the microphone really closes it', async () => {
