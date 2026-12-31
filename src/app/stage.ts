@@ -30,6 +30,7 @@ import { Stars } from '../world/stars';
 import type { World } from '../world/state';
 import { Turf } from '../world/turf';
 import type { Quality } from './quality';
+import { SHADOW_CENTRE, shadowReach } from './shade';
 
 /** Things that happen in the world and deserve a sound or a look. */
 export interface StageEvents {
@@ -41,7 +42,6 @@ export interface StageEvents {
 
 const SPACE_LIGHT = new Vector3(-0.64, 0.72, 0.02).normalize();
 const SEA_LIGHT = new Vector3(0.12, 0.95, 0.3).normalize();
-const SHADOW_CENTRE = new Vector3(0, 2, -9);
 const CRUISE = 9;
 const DARK_ENOUGH = 0.7;
 /** Metres between a new tree and the next trunk, and between it and a visitor or a flower. */
@@ -160,7 +160,7 @@ export class Stage {
     const { sun, quality } = this;
     sun.castShadow = true;
     sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
-    Object.assign(sun.shadow.camera, { left: -56, right: 56, top: 56, bottom: -56, near: 1, far: 280 });
+    Object.assign(sun.shadow.camera, { near: 1, far: 280 });
     sun.shadow.normalBias = 0.12;
     sun.shadow.bias = -0.0004;
     sun.shadow.radius = 2.5;
@@ -269,6 +269,7 @@ export class Stage {
     u.uVisitor.value.set(eye.x, heightAt(eye.x, eye.z), eye.z);
     this.veil.mesh.position.copy(eye);
     this.applyLight();
+    this.castShadows(shadowReach(eye));
     this.applyAir(dt, eye.y);
     this.applyWonders(dt, world);
 
@@ -295,6 +296,13 @@ export class Stage {
     );
     env.uniforms.uGlow.value = Math.max(palette.stars, air.sea * 0.7);
     sun.position.copy(aim).multiplyScalar(135).add(SHADOW_CENTRE);
+  }
+
+  private castShadows(reach: number): void {
+    const { camera } = this.sun.shadow;
+    if (camera.right === reach) return;
+    Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+    camera.updateProjectionMatrix();
   }
 
   private applyAir(dt: number, eye: number): void {
