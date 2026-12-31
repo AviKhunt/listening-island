@@ -1,5 +1,7 @@
 # Listening Island
 
+Visit the island: https://listening-island.vercel.app/play/
+
 <a href="docs/film.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/mossback.jpg">
@@ -15,7 +17,7 @@ Listening Island runs in a browser tab. You talk to the turtle out loud or by ty
 
 There is no account, no server and no API key. Everything you see and hear is made by code while you watch. The island uses no 3D models, no textures and no sound files.
 
-The project also has a website. It shows what happens when you say something, plays the film and offers every download in one place.
+The project also has a [website](https://listening-island.vercel.app). It shows what happens when you say something, plays the film and offers every download in one place.
 
 The caption under each picture is what you say to get there.
 
