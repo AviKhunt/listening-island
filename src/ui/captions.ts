@@ -15,7 +15,7 @@ export class Captions {
   private readonly words: HTMLElement;
   private readonly visitor: HTMLElement;
   /** Screen readers get whole sentences, not one word at a time. */
-  private readonly aloud = new Chronicle('What Mossback says', KEPT);
+  private readonly aloud = new Chronicle('What the turtle says', KEPT);
   private fading: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {

@@ -24,7 +24,7 @@ export class TalkBar {
   private state: EarState = 'off';
 
   constructor(private readonly events: TalkEvents, private readonly herald: Pick<Herald, 'tell'>) {
-    this.field = h('input', { type: 'text', name: 'words', dir: 'auto', maxLength: LONGEST, autocomplete: 'off', placeholder: PLACEHOLDERS.off, enterKeyHint: 'send', onkeydown: (e) => this.leaveField(e), attrs: { 'aria-label': 'Say something to Mossback' } });
+    this.field = h('input', { type: 'text', name: 'words', dir: 'auto', maxLength: LONGEST, autocomplete: 'off', placeholder: PLACEHOLDERS.off, enterKeyHint: 'send', onkeydown: (e) => this.leaveField(e), attrs: { 'aria-label': 'Say something to the turtle' } });
     this.ear = h('button', { class: 'ear', type: 'button', onclick: () => events.toggleMicrophone(), attrs: { 'aria-label': 'Microphone', 'aria-pressed': 'false' } }, icon('silent'));
     this.hints = h('div', { class: 'hints', attrs: { role: 'group', 'aria-label': 'Things to try' } });
     const form = h('form', { class: 'talk-form', onsubmit: (e: Event) => this.submit(e) }, this.ear, this.field, h('button', { class: 'send', type: 'submit', attrs: { 'aria-label': 'Send' } }, icon('send')));
@@ -68,8 +68,8 @@ export class TalkBar {
     if ((before === 'off') !== (state === 'off')) this.ear.replaceChildren(icon(state === 'off' ? 'silent' : 'microphone'));
     this.ear.dataset.state = state;
     this.ear.setAttribute('aria-pressed', String(state !== 'off'));
-    if (state === 'learning') this.herald.tell('Mossback is learning to hear. You can type for now.');
-    else if (state !== 'off' && (before === 'off' || before === 'learning')) this.herald.tell('Mossback is listening. You can speak.');
+    if (state === 'learning') this.herald.tell('The turtle is learning to hear. You can type for now.');
+    else if (state !== 'off' && (before === 'off' || before === 'learning')) this.herald.tell('The turtle is listening. You can speak.');
   }
 
   setLevel(level: number): void {

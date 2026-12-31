@@ -36,7 +36,7 @@ test('everything fits on the screen', async ({ page }) => {
 });
 
 test('what you write and the picture stay above the keyboard', async ({ island, page }) => {
-  const field = page.getByRole('textbox', { name: 'Say something to Mossback' });
+  const field = page.getByRole('textbox', { name: 'Say something to the turtle' });
   const { offsetTop, height } = ABOVE_THE_KEYBOARD;
   await island.arrive();
   await openKeyboard(page);

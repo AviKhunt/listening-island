@@ -75,7 +75,7 @@ export const ITSELF: readonly Topic[] = [
     id: 'where', feeling: 'calm',
     heard: /\bwhere (?:are (?:we|you)|am i|is this|do you live)\b|\bwhat is this place\b/,
     like: ['which way are we heading', 'what am I standing on'],
-    lines: ['On my back, above the weather and below the stars. I have always thought it a good neighbourhood.', 'North. I have been going north for some time now. I believe I have passed it twice.'],
+    lines: ['On my back, above the weather and below the stars. I have always thought it a good neighborhood.', 'North. I have been going north for some time now. I believe I have passed it twice.'],
   },
   {
     id: 'who', feeling: 'calm',

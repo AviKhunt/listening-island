@@ -37,7 +37,7 @@ export class Panel {
   readonly element: HTMLElement;
   readonly opener: HTMLButtonElement;
   private readonly dialog: HTMLDialogElement;
-  private readonly memories = h('div', { class: 'memories', attrs: { role: 'group', 'aria-label': 'What Mossback remembers' } });
+  private readonly memories = h('div', { class: 'memories', attrs: { role: 'group', 'aria-label': 'What it remembers' } });
   private readonly transcript: Transcript;
   private readonly downloads: Downloads;
   /** Whatever is outside an open dialog is out of reach for screen readers, so it brings its own. */
@@ -53,14 +53,14 @@ export class Panel {
     this.dialog = h('dialog', { class: 'panel', attrs: { 'aria-label': 'Memories and settings' } },
       h('div', { class: 'panel-inner' },
         close,
-        h('h2', {}, 'What Mossback remembers'), this.memories,
+        h('h2', {}, 'What it remembers'), this.memories,
         h('h2', {}, 'What you talked about'), this.transcript.element,
         h('h2', {}, 'What it can do'), this.downloads.element,
         h('h2', {}, 'How it sounds'), this.switch('sound', settings.sound), ...VOLUMES.map(([name, label]) => this.slider(name, label, settings[name])),
         h('h2', {}, 'How it behaves'), ...BEHAVIOUR.map((name) => this.switch(name, settings[name])),
         this.headset,
         h('h2', {}, 'Getting about'),
-        h('p', {}, 'Drag to look around. Press the ground to walk there, a flower to hear what it remembers, or Mossback to say hello.'),
+        h('p', {}, 'Drag to look around. Press the ground to walk there, a flower to hear what it remembers, or the turtle to say hello.'),
         h('p', {}, 'With a keyboard, W, A, S and D or the arrow keys walk, and Shift hurries. Q and E turn, R and F look up and down. Escape leaves the text field.'),
         h('h2', {}, 'About'),
         h('p', {}, 'Made by Avi Khunt. The island, Mossback the turtle, the weather, the music and the voice are all made by code while you watch. There is no server: whatever you say stays in this browser.'),

@@ -4,7 +4,7 @@ Visit the island: https://listening-island.vercel.app/play/
 
 <a href="docs/film.mp4">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/mossback.jpg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/turtle.jpg">
     <img src="docs/awakening.webp" alt="The head of a giant turtle rises behind a green hill above the clouds, opens its eyes and says hello">
   </picture>
 </a>
@@ -104,7 +104,7 @@ Smooth pictures: Every shader is prepared and drawn once before it is needed, so
 
 Typing needs no download. The rest is offered one at a time, or all at once on the website. It is kept in the browser and runs on your own device. What you say never leaves it.
 
-| Part | Model | Size | Licence |
+| Part | Model | Size | License |
 | --- | --- | --- | --- |
 | Speaking | [phonon-31m-en](https://huggingface.co/onnx-community/phonon-31m-en-ONNX) | 42 MB | Apache 2.0 |
 | Hearing | [moonshine-base](https://huggingface.co/onnx-community/moonshine-base-ONNX) | 67 MB | MIT |
@@ -142,4 +142,4 @@ Running the models: [Transformers.js](https://github.com/huggingface/transformer
 
 Typefaces: Inknut Antiqua and Alegreya Sans, SIL Open Font License.
 
-The code is under the [MIT licence](LICENSE).
+The code is under the [MIT license](LICENSE).

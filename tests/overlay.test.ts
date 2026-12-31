@@ -411,7 +411,7 @@ describe('memories and settings', () => {
     whole.panel.showBook(book);
     button(root, 'Forget that you love thunderstorms').focus();
     whole.panel.showBook({ ...book, memories: [] });
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('What Mossback remembers');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('What it remembers');
   });
 
   test('being asked twice is also heard, because nothing outside an open dialog is', () => {
@@ -463,7 +463,7 @@ describe('memories and settings', () => {
     whole.panel.showTalk([]);
     expect(root.textContent).toContain('Nothing has been said yet.');
     whole.panel.showTalk([{ role: 'user', content: '<b>Hello?</b>' }, { role: 'assistant', content: 'Hello, little one.' }]);
-    expect([...root.querySelectorAll('.lines li')].map((line) => line.textContent)).toEqual(['You: <b>Hello?</b>', 'Mossback: Hello, little one.']);
+    expect([...root.querySelectorAll('.lines li')].map((line) => line.textContent)).toEqual(['You: <b>Hello?</b>', 'Turtle: Hello, little one.']);
   });
 
   test('the conversation can be forgotten on its own, after asking once more', () => {

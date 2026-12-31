@@ -148,7 +148,7 @@ export class App {
         this.letGoToo();
         this.clearStars();
       },
-      refused: () => this.overlay.notice.show('This browser is not saving anything, so Mossback will forget you when you leave.'),
+      refused: () => this.overlay.notice.show('This browser is not saving anything, so the turtle will forget you when you leave.'),
     });
     this.settings = loadSettings(this.shelf, defaultSettings(matchMedia('(prefers-reduced-motion: reduce)').matches));
     this.stage = new Stage(this.graphics.renderer, this.graphics.quality, this.world, {
@@ -407,7 +407,7 @@ export class App {
   /** A voice, but no way yet to know what it said. */
   private hearNoise(): void {
     if (this.state === 'asleep') void this.wake();
-    else if (this.state === 'awake' && !this.practice.active) this.overlay.notice.show('Mossback heard you, but is still learning to understand speech. Type your answer for now.');
+    else if (this.state === 'awake' && !this.practice.active) this.overlay.notice.show('The turtle heard you, but is still learning to understand speech. Type your answer for now.');
   }
 
   private company(): Company {

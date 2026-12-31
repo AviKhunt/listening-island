@@ -17,7 +17,7 @@ export class Island {
 
   /** The last sentence Mossback said, the way a screen reader is told. */
   get words(): Locator {
-    return this.page.getByRole('log', { name: 'What Mossback says' }).locator('p').last();
+    return this.page.getByRole('log', { name: 'What the turtle says' }).locator('p').last();
   }
 
   /** The picture describes itself for those who cannot see it. */
@@ -34,7 +34,7 @@ export class Island {
   }
 
   async tell(text: string): Promise<void> {
-    await this.page.getByRole('textbox', { name: 'Say something to Mossback' }).fill(text);
+    await this.page.getByRole('textbox', { name: 'Say something to the turtle' }).fill(text);
     await this.page.getByRole('button', { name: 'Send' }).click();
   }
 

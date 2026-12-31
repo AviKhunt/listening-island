@@ -4,8 +4,8 @@ import type { Abilities } from './abilities';
 const OFFER_SECONDS = 40;
 
 const SUGGESTIONS = {
-  voice: { why: 'Mossback is humming because its voice has not been downloaded. It speaks real words once it has.', label: 'Download voice' },
-  mind: { why: 'Mossback only knows so many things by heart. With a language model running on your own graphics card, it can talk about anything.', label: 'Download it' },
+  voice: { why: 'The turtle is humming because its voice has not been downloaded. It speaks real words once it has.', label: 'Download voice' },
+  mind: { why: 'The turtle only knows so many things by heart. With a language model running on your own graphics card, it can talk about anything.', label: 'Download it' },
 } as const;
 type Offered = keyof typeof SUGGESTIONS;
 

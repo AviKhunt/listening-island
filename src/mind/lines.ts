@@ -40,7 +40,7 @@ export const ACKNOWLEDGEMENTS: Readonly<Record<string, readonly string[]>> = {
   'weather:snow': ['Hush, everyone. It is doing it.', 'Snow, then. Each one is different. I check.'],
   'weather:mist': ['Then I will breathe out.', 'There. Now we are a secret.'],
   'weather:clear': ['There. I blew them off.', 'Off you go, clouds. Come back when you are interesting.'],
-  'weather:cloudy': ['A blanket, then. A grey one. They are the softest.'],
+  'weather:cloudy': ['A blanket, then. A gray one. They are the softest.'],
   'season:spring': ['Wake up, wake up, all of you. We have a visitor.', 'Spring. The trees have been rehearsing.'],
   'season:summer': ['Ah. The warm side of the year.'],
   'season:autumn': ['Let go, everyone. They always make such a show of it.', 'Autumn. Watch the maples. They have waited all year to be looked at.'],
@@ -80,7 +80,7 @@ export const REMARKS: readonly string[] = [
   'If you like, ask me for snow. I have been saving some.',
   'Do you see the stones by the pond? They are not doing anything either.',
   'Somebody planted a word in me once, and it came up as a birch. Tell me something. I would like another birch.',
-  'You could ask me to step back. Most people do not realise what they are standing on.',
+  'You could ask me to step back. Most people do not realize what they are standing on.',
   'I can write with the stars, you know. They are out of practice, but willing.',
   'A leaf just fell. I felt it. It was very polite.',
 ];

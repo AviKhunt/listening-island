@@ -19,7 +19,7 @@ export class Transcript {
   constructor({ forget, tell }: TranscriptEvents) {
     this.reader.addEventListener('toggle', () => this.toEnd());
     this.something = h('div', { class: 'transcript', hidden: true },
-      h('p', {}, 'It stays in this browser. Mossback tries not to keep what you say about pain, loss or danger.'),
+      h('p', {}, 'It stays in this browser. The turtle tries not to keep what you say about pain, loss or danger.'),
       this.reader,
       sureButton('small', 'Forget this conversation', forget, tell),
     );
@@ -37,7 +37,7 @@ export class Transcript {
 
   /** Whose words they are shows in the type. Whoever listens instead is told. */
   private line(yours: boolean, content: string): HTMLLIElement {
-    return h('li', { class: yours ? 'line line-yours' : 'line', dir: 'auto' }, h('span', { class: 'for-screen-readers' }, yours ? 'You: ' : 'Mossback: '), content);
+    return h('li', { class: yours ? 'line line-yours' : 'line', dir: 'auto' }, h('span', { class: 'for-screen-readers' }, yours ? 'You: ' : 'Turtle: '), content);
   }
 
   private toEnd(): void {

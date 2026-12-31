@@ -6,7 +6,7 @@ const problems = async (page: Page): Promise<unknown[]> => (await new AxeBuilder
 
 test('a whole visit without a mouse', async ({ island, page }) => {
   const { keyboard } = page;
-  const field = page.getByRole('textbox', { name: 'Say something to Mossback' });
+  const field = page.getByRole('textbox', { name: 'Say something to the turtle' });
   const menu = page.getByRole('button', { name: 'Memories and settings' });
   await page.goto(ISLAND);
   await expect(page.getByRole('button', { name: 'Say hello' })).toBeVisible();

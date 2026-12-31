@@ -43,7 +43,7 @@ export const MOMENTS = {
     'There you are, {name}. I was only a hundred years into missing you.',
   ],
   /** The last sentence is left out for somebody who has just said it, and the rest has to stay true then. */
-  returningUnnamed: ['You came back. I practised hoping, while you were gone, and had no name to hope for. What are you called?'],
+  returningUnnamed: ['You came back. I practiced hoping, while you were gone, and had no name to hope for. What are you called?'],
   touched: [
     'That is my nose. Hello.',
     'Careful. I have not been scratched there since the ice melted. Oh. A little to the left.',
