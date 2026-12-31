@@ -103,7 +103,8 @@ export class App {
   private readonly offers: Offers;
   private sound: Sound | null = null;
   private readonly soundSystem = once(async (): Promise<Sound> => {
-    const context = new AudioContext({ latencyHint: 'interactive' });
+    // The larger the steps the sound is made in, the fewer of them a busy computer misses. Every one that is missed crackles.
+    const context = new AudioContext({ latencyHint: 'playback' });
     await context.resume();
     const sound = new Sound(context);
     sound.room.mute(!this.settings.sound);

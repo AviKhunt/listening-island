@@ -14,13 +14,27 @@ const now = (): number => performance.now() / 1000;
 interface Played {
   readonly at: number;
   readonly seconds: number;
+  readonly sound: Float32Array;
   stopped: number | null;
 }
+
+/** Long enough to hear, and to find out whether something was cut off there. */
+const AN_EDGE = Math.round(RATE * 0.005);
+const loudest = (sound: Float32Array): number => sound.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+
+/** Every silence between two pieces, and how loud it was right before and after. A loud edge is a word that was cut in two. */
+const holesIn = (played: readonly Played[]): { readonly seconds: number; readonly edge: number }[] =>
+  played.slice(1).flatMap((piece, i) => {
+    const before = played[i];
+    const seconds = piece.at - (before.at + before.seconds);
+    return seconds > 0.005 ? [{ seconds, edge: Math.max(loudest(before.sound.slice(-AN_EDGE)), loudest(piece.sound.slice(0, AN_EDGE))) }] : [];
+  });
 
 /** A sound system that keeps time but makes no noise. */
 function soundSystem() {
   const played: Played[] = [];
   const heard = { loudness: 0 };
+  let willing = Infinity;
   /** Its own clock stands still while the sound is held back. */
   const clock = { stoppedAt: null as number | null, behind: 0 };
   const time = (): number => (clock.stoppedAt ?? now()) - clock.behind;
@@ -46,11 +60,12 @@ function soundSystem() {
   class Source extends Wire {
     onended: (() => void) | null = null;
     private entry: Played | null = null;
-    constructor(_: unknown, private readonly options: { readonly buffer: { readonly seconds: number } }) {
+    constructor(_: unknown, private readonly options: { readonly buffer: { readonly seconds: number; readonly sound: Float32Array } }) {
       super();
     }
     start(at: number): void {
-      this.entry = { at, seconds: this.options.buffer.seconds, stopped: null };
+      if (played.length >= willing) throw new Error('The sound system has had enough.');
+      this.entry = { at, ...this.options.buffer, stopped: null };
       played.push(this.entry);
       whenItIs(at + this.entry.seconds, () => this.onended?.());
     }
@@ -66,11 +81,11 @@ function soundSystem() {
     context: { sampleRate: RATE, get currentTime() { return time(); } },
     voice: new Wire(),
     echoes: { voice: new Wire() },
-    draw: ([sound]: readonly Float32Array[]) => ({ seconds: sound.length / RATE }),
+    draw: ([sound]: readonly Float32Array[]) => ({ seconds: sound.length / RATE, sound }),
     ease: vi.fn(),
     speaking,
   } as unknown as Room;
-  return { speaker: new Speaker(room), played, heard, speaking, hold };
+  return { speaker: new Speaker(room), played, heard, speaking, hold, refuseAfter: (count: number): void => void (willing = count) };
 }
 
 /** Half a second of sound for every sentence, in small pieces. */
@@ -81,6 +96,24 @@ const steady: VoiceSource = async function* () {
 async function* saying(...sentences: readonly string[]): AsyncGenerator<string> {
   yield* sentences;
 }
+
+const PIECE = 0.08;
+const [WORD, BETWEEN] = [0.32, 0.16];
+/** Sixteen syllables, which take about four seconds to say. */
+const LONG_SENTENCE = 'I remember when the moon was a little closer to the sea than it is.';
+const LONG_SECONDS = 4;
+
+/** Words with silence between them, made a piece at a time. `speed` says how many seconds of sound are made in one second, and may change on the way. */
+const wordByWord = (speed: (made: number) => number): VoiceSource =>
+  async function* () {
+    for (let made = 0; made < LONG_SECONDS; made += PIECE) {
+      await new Promise((resolve) => setTimeout(resolve, (PIECE / speed(made)) * 1000));
+      yield Float32Array.from({ length: MURMUR_RATE * PIECE }, (_, i) => {
+        const t = made + i / MURMUR_RATE;
+        return t % (WORD + BETWEEN) < WORD ? 0.3 * Math.sin(2 * Math.PI * 150 * t) : 0;
+      });
+    }
+  };
 
 describe('speaking', () => {
   beforeEach(() => void vi.useFakeTimers());
@@ -122,8 +155,7 @@ describe('speaking', () => {
     expect(total()).toBeCloseTo(HALF / PACE, 2);
     played.length = 0;
     void speaker.sing(new Float32Array(MURMUR_RATE * 2));
-    await vi.runAllTimersAsync();
-    expect(total()).toBeCloseTo(2, 2);
+    await vi.waitFor(() => expect(total()).toBeCloseTo(2, 2), { timeout: A_SLOW_MACHINE });
   });
 
   test('works through a whole song a little at a time, and leaves none of it out', async () => {
@@ -225,6 +257,84 @@ describe('speaking', () => {
     await vi.runAllTimersAsync();
     for (let n = 0; n < 60; n++) speaker.update(1 / 60, mouth);
     expect(speaker.level).toBeLessThan(0.01);
+  });
+
+  test('a quick computer speaks at once and without a pause', async () => {
+    const { speaker, played } = soundSystem();
+    const from = now();
+    void speaker.say(saying(LONG_SENTENCE), wordByWord(() => 2.5), () => undefined);
+    await vi.runAllTimersAsync();
+    expect(played[0].at - from).toBeLessThan(0.5);
+    expect(holesIn(played)).toEqual([]);
+  });
+
+  test('a computer that makes speech slower than it is spoken waits first, and then says all of it in one go', async () => {
+    const { speaker, played } = soundSystem();
+    void speaker.say(saying(LONG_SENTENCE), wordByWord(() => 0.6), () => undefined);
+    await vi.runAllTimersAsync();
+    expect(played.reduce((sum, p) => sum + p.seconds, 0), 'nothing is left out').toBeCloseTo(LONG_SECONDS / PACE, 1);
+    expect(holesIn(played)).toEqual([]);
+  });
+
+  test.each([0.4, 0.25, 0.12])('a computer that becomes busy in the middle of a sentence, and then makes %f seconds of it in one, never cuts a word in two', async (busy) => {
+    for (const change of [0.6, 0.9, 1.2, 1.7, 2.3]) {
+      const { speaker, played } = soundSystem();
+      void speaker.say(saying(LONG_SENTENCE), wordByWord((made) => (made < change ? 3 : busy)), () => undefined);
+      await vi.runAllTimersAsync();
+      expect(played.reduce((sum, p) => sum + p.seconds, 0), 'nothing is left out').toBeCloseTo(LONG_SECONDS / PACE, 1);
+      holesIn(played).forEach(({ edge, seconds }) => expect(edge, `a silence of ${seconds} seconds after ${change}`).toBeLessThan(0.05));
+    }
+  });
+
+  test('a pause in the middle of a sentence is still part of speaking, so that it does not listen to itself', async () => {
+    const { speaker, played } = soundSystem();
+    const quiet: boolean[] = [];
+    const said = speaker.say(saying(LONG_SENTENCE), wordByWord((made) => (made < 1.2 ? 3 : 0.12)), () => undefined);
+    let done = false;
+    void said.then(() => (done = true));
+    while (!done) {
+      await vi.advanceTimersByTimeAsync(50);
+      if (played.length > 0 && !done) quiet.push(speaker.speaking);
+    }
+    expect(holesIn(played).length).toBeGreaterThan(0);
+    expect(quiet.every(Boolean)).toBe(true);
+    expect(speaker.speaking).toBe(false);
+  });
+
+  test('a thought that was interrupted does not make the next one wait', async () => {
+    const { speaker, played } = soundSystem();
+    void speaker.say(saying(LONG_SENTENCE), wordByWord(() => 2.5), () => undefined);
+    await vi.advanceTimersByTimeAsync(300);
+    const before = played.length;
+    const from = now();
+    // The worker still sends one piece of the old thought before it begins with the new one.
+    void speaker.say(saying(LONG_SENTENCE), async function* (sentence) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      yield* wordByWord(() => 2.5)(sentence);
+    }, () => undefined);
+    await vi.runAllTimersAsync();
+    expect(played[before].at - from).toBeLessThan(2.5 + 0.5);
+  });
+
+  test('silence before the first word is not the first word', async () => {
+    const { speaker, played } = soundSystem();
+    const slowly: VoiceSource = async function* (sentence) {
+      yield new Float32Array(MURMUR_RATE * 0.2);
+      yield* wordByWord(() => 0.04)(sentence);
+    };
+    const shown: number[] = [];
+    void speaker.say(saying(LONG_SENTENCE), slowly, () => shown.push(now()));
+    await vi.runAllTimersAsync();
+    const first = played.find(({ sound }) => loudest(sound) > 0.05);
+    expect(shown[0]).toBeGreaterThan((first?.at ?? 0) - 0.3);
+  });
+
+  test('a song that cannot be played does not leave it speaking for ever', async () => {
+    const { speaker, refuseAfter } = soundSystem();
+    refuseAfter(1);
+    await Promise.all([expect(speaker.sing(new Float32Array(MURMUR_RATE * 2))).rejects.toThrow(), vi.runAllTimersAsync()]);
+    await vi.runAllTimersAsync();
+    expect(speaker.speaking).toBe(false);
   });
 
   test('a voice that breaks lets the music come back', async () => {

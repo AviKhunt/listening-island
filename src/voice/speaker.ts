@@ -4,6 +4,7 @@ import { breathe } from '../shared/breathe';
 import { clamp, lerp } from '../shared/math';
 import { Deepen } from './deepen';
 import { MURMUR_RATE, syllablesIn } from './murmur';
+import { Phrasing } from './phrasing';
 import { Resampler } from './resample';
 import { Runway } from './runway';
 
@@ -14,19 +15,25 @@ export type VoiceSource = (sentence: string) => AsyncIterable<Float32Array>;
 export const PACE = 0.84;
 /** Seconds a syllable takes before it is slowed down. */
 const SYLLABLE_SECONDS = 0.26;
+/** Measured on sixty sentences: every one takes a moment by itself, and a little more for each syllable. */
+const [ANY_SENTENCE, EACH_SYLLABLE] = [0.89, 0.193];
+const secondsOf = (sentence: string): number => ANY_SENTENCE + syllablesIn(sentence) * EACH_SYLLABLE;
 /** Seconds a syllable lasts by the time it is heard. */
 export const SPOKEN_SYLLABLE = SYLLABLE_SECONDS / PACE;
-/** Keeps later pieces from being scheduled in the past. */
-const HEAD_START = 0.02;
+/** Keeps later pieces from being scheduled in the past, even when the sound system works in large steps. */
+const HEAD_START = 0.05;
 /** Milliseconds between looks at a clock that is standing still. */
 const RECHECK_MS = 100;
 /** The sound system's clock moves in small steps, and this much early is on time. */
 const ON_TIME = 0.03;
 /** Loud enough to stand over the music and the weather. */
 const LOUDNESS = 2;
-const PIECE_SECONDS = 0.24;
 /** Samples to work through before the picture gets its turn. */
-const AT_ONCE = Math.ceil(PIECE_SECONDS * MURMUR_RATE);
+const AT_ONCE = Math.ceil(0.24 * MURMUR_RATE);
+/** With less than this left to listen to, a word is begun although its end has not been made yet. Longer than the page is ever too busy to look. */
+const NEARLY_OUT = 0.4;
+/** After waiting this long for a slow computer, it says whatever words there are, with pauses in between. */
+const LONGEST_WAIT = 6;
 const BREATH_SECONDS = 0.3;
 const ECHO = 0.26;
 const JAW_GAIN = 5.5;
@@ -38,6 +45,15 @@ interface Utterance {
   /** Roughly how many seconds of sound will be made. */
   readonly expected: number;
   readonly onStart: () => void;
+}
+
+/** An utterance on its way from being made to being heard. */
+interface Delivery {
+  readonly phrasing: Phrasing;
+  /** When its first words are heard. */
+  started: number | null;
+  /** Since when it has been silent, waiting for enough to go on with. Null while it can be heard. */
+  waiting: number | null;
 }
 
 /** Mossback's throat: takes thin, ordinary speech and makes it come from something the size of an island. */
@@ -52,6 +68,8 @@ export class Speaker {
   private readonly runway = new Runway();
   private cursor = 0;
   private turn = 0;
+  /** From the first sound until the last, with every pause in between. */
+  private holdingForth = false;
 
   constructor(private readonly room: Room) {
     const { context } = room;
@@ -73,8 +91,9 @@ export class Speaker {
     this.panner.panningModel = on ? 'HRTF' : 'equalpower';
   }
 
+  /** Pauses for breath, or for a slow computer, are part of it. */
   get speaking(): boolean {
-    return this.sounding.size > 0;
+    return this.holdingForth || this.sounding.size > 0;
   }
 
   /** Speaks each sentence as soon as it is known. Resolves with everything that was heard, once it is quiet again. */
@@ -88,12 +107,12 @@ export class Speaker {
           heard.push(sentence);
           onSentence(sentence);
         };
-        const from = await this.utter(source(sentence), { pace: PACE, turn, expected: syllablesIn(sentence) * SYLLABLE_SECONDS, onStart });
+        const from = await this.utter(source(sentence), { pace: PACE, turn, expected: secondsOf(sentence), onStart });
         if (from !== null && turn === this.turn) this.cursor += BREATH_SECONDS;
       }
       await this.quiet(turn);
     } finally {
-      if (turn === this.turn) this.room.speaking(false);
+      this.finish(turn);
     }
     return heard.join(' ');
   }
@@ -104,9 +123,12 @@ export class Speaker {
     const whole = async function* (): AsyncGenerator<Float32Array> {
       yield sound;
     };
-    await this.utter(whole(), { pace: 1, turn, expected: 0, onStart: () => undefined });
-    await this.quiet(turn);
-    if (turn === this.turn) this.room.speaking(false);
+    try {
+      await this.utter(whole(), { pace: 1, turn, expected: 0, onStart: () => undefined });
+      await this.quiet(turn);
+    } finally {
+      this.finish(turn);
+    }
   }
 
   /** Stops at once, politely. */
@@ -116,6 +138,7 @@ export class Speaker {
     this.input.gain.setTargetAtTime(0, context.currentTime, 0.04);
     this.sounding.forEach((s) => s.stop(context.currentTime + 0.2));
     this.cursor = 0;
+    this.holdingForth = false;
     this.room.speaking(false);
   }
 
@@ -141,38 +164,60 @@ export class Speaker {
     return ++this.turn;
   }
 
-  private async utter(sound: AsyncIterable<Float32Array>, { pace, turn, expected, onStart }: Utterance): Promise<number | null> {
+  private finish(turn: number): void {
+    if (turn !== this.turn) return;
+    this.holdingForth = false;
+    this.room.speaking(false);
+  }
+
+  /** Resolves with when it was first heard, or null if it never was. */
+  private async utter(sound: AsyncIterable<Float32Array>, utterance: Utterance): Promise<number | null> {
     const { context } = this.room;
+    const { pace, turn } = utterance;
     this.runway.begin();
     const deepen = new Deepen(MURMUR_RATE);
     const stretch = new Resampler(MURMUR_RATE * pace, context.sampleRate);
-    let started: number | null = null;
-    let waiting: Float32Array[] = [];
-    let waitingSeconds = 0;
-    const flush = (): void => {
-      if (waiting.length === 0) return;
-      if (started === null) this.cursor = Math.max(this.cursor, context.currentTime + this.runway.hold(expected, pace));
-      const at = this.queue(waiting);
-      waiting = [];
-      waitingSeconds = 0;
-      if (started !== null) return;
-      started = at;
-      this.whenHeard(at, turn, onStart);
-    };
+    const delivery: Delivery = { phrasing: new Phrasing(context.sampleRate), started: null, waiting: Math.max(context.currentTime, this.cursor) };
     for await (const piece of sound) {
+      // The worker may still send a piece of a thought that was interrupted.
+      if (turn !== this.turn) return delivery.started;
       this.runway.arrived(piece.length / MURMUR_RATE, performance.now() / 1000);
       // A voice comes in small pieces, but a song comes whole.
       for (let from = 0; from < piece.length; from += AT_ONCE) {
         if (from > 0) await breathe();
-        if (turn !== this.turn) return started;
-        const part = piece.subarray(from, from + AT_ONCE);
-        waiting.push(stretch.process(deepen.process(part)));
-        waitingSeconds += part.length / MURMUR_RATE;
-        if (waitingSeconds >= PIECE_SECONDS) flush();
+        if (turn !== this.turn) return delivery.started;
+        delivery.phrasing.add(stretch.process(deepen.process(piece.subarray(from, from + AT_ONCE))));
+        this.go(delivery, utterance, Math.max(0, piece.length - from - AT_ONCE) / MURMUR_RATE / pace);
       }
     }
-    if (turn === this.turn) flush();
-    return started;
+    if (turn === this.turn) this.play(delivery.phrasing.takeAll(), delivery, utterance);
+    return delivery.started;
+  }
+
+  /**
+   * Plays what can be played now, whole words first. A word that has only begun follows if the computer is quick
+   * enough to finish it in time. After a silence it waits until there is enough to go on with.
+   * `coming` is how many seconds have been made but not worked through yet.
+   */
+  private go(delivery: Delivery, utterance: Utterance, coming: number): void {
+    const { phrasing } = delivery;
+    const { currentTime } = this.room.context;
+    const queued = Math.max(0, this.cursor - currentTime);
+    const safe = this.runway.lasts(utterance.expected, utterance.pace, queued + phrasing.seconds + coming);
+    if (queued <= HEAD_START) delivery.waiting ??= currentTime;
+    if (!safe && delivery.waiting !== null && currentTime - delivery.waiting < LONGEST_WAIT) return;
+    this.play(phrasing.takeWords(), delivery, utterance);
+    if (safe && this.cursor - currentTime < NEARLY_OUT) this.play(phrasing.takeAll(), delivery, utterance);
+  }
+
+  private play(sound: Float32Array, delivery: Delivery, { turn, onStart }: Utterance): void {
+    if (sound.length === 0) return;
+    const at = this.queue(sound);
+    this.holdingForth = true;
+    delivery.waiting = null;
+    if (delivery.started !== null) return;
+    delivery.started = at;
+    this.whenHeard(at, turn, onStart);
   }
 
   /** A hidden tab holds the sound back, so the time is checked again before anything is shown. */
@@ -184,16 +229,13 @@ export class Speaker {
   }
 
   /** Places sound straight after whatever is already waiting to be heard. */
-  private queue(pieces: readonly Float32Array[]): number {
+  private queue(sound: Float32Array): number {
     const { context } = this.room;
-    const length = pieces.reduce((n, p) => n + p.length, 0);
-    const joined = new Float32Array(length);
-    pieces.reduce((at, p) => (joined.set(p, at), at + p.length), 0);
-    const source = new AudioBufferSourceNode(context, { buffer: this.room.draw([joined]) });
+    const source = new AudioBufferSourceNode(context, { buffer: this.room.draw([sound]) });
     source.connect(this.input);
     const at = Math.max(this.cursor, context.currentTime + HEAD_START);
     source.start(at);
-    this.cursor = at + length / context.sampleRate;
+    this.cursor = at + sound.length / context.sampleRate;
     this.sounding.add(source);
     source.onended = () => this.sounding.delete(source);
     return at;

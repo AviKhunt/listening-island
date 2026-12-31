@@ -1,39 +1,54 @@
-import { clamp } from '../shared/math';
-
 /** Until measured, assume a computer that talks faster than it listens. */
 const LIKELY_SPEED = 2;
-const LONGEST_WAIT = 6;
-/** Even quick voices get a moment, to ride out a stutter. */
-const MARGIN = 0.1;
+/** Seconds of speech to have ready at all times, to ride out a stutter. */
+const MARGIN = 0.6;
 /** Estimates of how long a sentence will be are never exact. */
-const CAUTION = 1.15;
+const CAUTION = 1.2;
+/** A sentence that has not ended yet has at least this many seconds left. */
+const AT_LEAST = 0.3;
+/** A computer can become busy at any moment, so the last few pieces count as much as all of them together. */
+const LATELY = 5;
 
-/** Decides how long to let a slow voice run ahead before playing it, so that it does not run dry mid-sentence. */
+interface Arrival {
+  readonly at: number;
+  /** Seconds of sound that had been made by then. */
+  readonly made: number;
+}
+
+const speedSince = (before: Arrival, now: Arrival): number => (now.at > before.at ? (now.made - before.made) / (now.at - before.at) : Infinity);
+
+/** Knows how fast a voice is being made, and whether it can be played yet without running dry before the end. */
 export class Runway {
   private speed = LIKELY_SPEED;
-  private firstAt: number | null = null;
-  private madeSince = 0;
+  private arrivals: readonly Arrival[] = [];
+  private first: Arrival | null = null;
 
+  /** A new sentence. How fast the last one was made is the best guess for this one. */
   begin(): void {
-    this.firstAt = null;
-    this.madeSince = 0;
+    this.first = null;
+    this.arrivals = [];
   }
 
   /** Tells it that a piece of sound came in at this time, both in seconds. */
   arrived(seconds: number, at: number): void {
-    if (this.firstAt === null) {
-      this.firstAt = at;
-      return;
-    }
-    this.madeSince += seconds;
-    const took = at - this.firstAt;
-    if (took > 0) this.speed = this.madeSince / took;
+    const now: Arrival = { at, made: this.made + seconds };
+    this.arrivals = [...this.arrivals, now].slice(-LATELY);
+    this.first ??= now;
+    const speed = Math.min(speedSince(this.first, now), speedSince(this.arrivals[0], now));
+    if (Number.isFinite(speed)) this.speed = speed;
   }
 
-  /** Seconds to hold back a sentence that will be about this long, played at this pace. */
-  hold(seconds: number, pace: number): number {
-    const making = (seconds * CAUTION) / this.speed;
-    const lasting = seconds / pace;
-    return clamp(making - lasting, 0, LONGEST_WAIT - MARGIN) + MARGIN;
+  /**
+   * Whether the rest of a sentence of about `expected` seconds will be made before it is needed,
+   * when there are `ahead` seconds left to listen to and it is played at this pace.
+   */
+  lasts(expected: number, pace: number, ahead: number): boolean {
+    const left = Math.max(AT_LEAST, expected * CAUTION - this.made);
+    const late = left / this.speed - left / pace;
+    return ahead >= MARGIN + Math.max(0, late);
+  }
+
+  private get made(): number {
+    return this.arrivals.at(-1)?.made ?? 0;
   }
 }
