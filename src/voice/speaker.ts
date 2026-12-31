@@ -54,6 +54,8 @@ interface Delivery {
   started: number | null;
   /** Since when it has been silent, waiting for enough to go on with. Null while it can be heard. */
   waiting: number | null;
+  /** The last word that will be heard has only begun. The rest of it is wanted as soon as there is any. */
+  isMidWord: boolean;
 }
 
 /** Mossback's throat: takes thin, ordinary speech and makes it come from something the size of an island. */
@@ -177,7 +179,7 @@ export class Speaker {
     this.runway.begin();
     const deepen = new Deepen(MURMUR_RATE);
     const stretch = new Resampler(MURMUR_RATE * pace, context.sampleRate);
-    const delivery: Delivery = { phrasing: new Phrasing(context.sampleRate), started: null, waiting: Math.max(context.currentTime, this.cursor) };
+    const delivery: Delivery = { phrasing: new Phrasing(context.sampleRate), started: null, waiting: Math.max(context.currentTime, this.cursor), isMidWord: false };
     for await (const piece of sound) {
       // The worker may still send a piece of a thought that was interrupted.
       if (turn !== this.turn) return delivery.started;
@@ -196,7 +198,8 @@ export class Speaker {
 
   /**
    * Plays what can be played now, whole words first. A word that has only begun follows if the computer is quick
-   * enough to finish it in time. After a silence it waits until there is enough to go on with.
+   * enough to finish it in time. After a silence it waits until there is enough to go on with. A slow computer will
+   * have to pause again, so it stops where a pause belongs.
    * `coming` is how many seconds have been made but not worked through yet.
    */
   private go(delivery: Delivery, utterance: Utterance, coming: number): void {
@@ -205,9 +208,14 @@ export class Speaker {
     const queued = Math.max(0, this.cursor - currentTime);
     const safe = this.runway.lasts(utterance.expected, utterance.pace, queued + phrasing.seconds + coming);
     if (queued <= HEAD_START) delivery.waiting ??= currentTime;
-    if (!safe && delivery.waiting !== null && currentTime - delivery.waiting < LONGEST_WAIT) return;
-    this.play(phrasing.takeWords(), delivery, utterance);
-    if (safe && this.cursor - currentTime < NEARLY_OUT) this.play(phrasing.takeAll(), delivery, utterance);
+    const waited = delivery.waiting === null ? 0 : currentTime - delivery.waiting;
+    if (!safe && delivery.waiting !== null && waited < LONGEST_WAIT) return;
+    const isNearlyOut = (): boolean => this.cursor - currentTime < NEARLY_OUT;
+    this.play(phrasing.takeUpToGap(), delivery, utterance);
+    if (delivery.isMidWord || (isNearlyOut() && (safe || waited >= LONGEST_WAIT))) this.play(phrasing.takeWords(), delivery, utterance);
+    if (!isNearlyOut() || !safe) return;
+    this.play(phrasing.takeAll(), delivery, utterance);
+    delivery.isMidWord = true;
   }
 
   private play(sound: Float32Array, delivery: Delivery, { turn, onStart }: Utterance): void {
@@ -215,6 +223,7 @@ export class Speaker {
     const at = this.queue(sound);
     this.holdingForth = true;
     delivery.waiting = null;
+    delivery.isMidWord = false;
     if (delivery.started !== null) return;
     delivery.started = at;
     this.whenHeard(at, turn, onStart);

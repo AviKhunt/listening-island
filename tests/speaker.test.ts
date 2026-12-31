@@ -104,13 +104,13 @@ const LONG_SENTENCE = 'I remember when the moon was a little closer to the sea t
 const LONG_SECONDS = 4;
 
 /** Words with silence between them, made a piece at a time. `speed` says how many seconds of sound are made in one second, and may change on the way. */
-const wordByWord = (speed: (made: number) => number): VoiceSource =>
+const wordByWord = (speed: (made: number) => number, isQuiet = (t: number): boolean => t % (WORD + BETWEEN) >= WORD): VoiceSource =>
   async function* () {
     for (let made = 0; made < LONG_SECONDS; made += PIECE) {
       await new Promise((resolve) => setTimeout(resolve, (PIECE / speed(made)) * 1000));
       yield Float32Array.from({ length: MURMUR_RATE * PIECE }, (_, i) => {
         const t = made + i / MURMUR_RATE;
-        return t % (WORD + BETWEEN) < WORD ? 0.3 * Math.sin(2 * Math.PI * 150 * t) : 0;
+        return isQuiet(t) ? 0 : 0.3 * Math.sin(2 * Math.PI * 150 * t);
       });
     }
   };
@@ -284,6 +284,24 @@ describe('speaking', () => {
       expect(played.reduce((sum, p) => sum + p.seconds, 0), 'nothing is left out').toBeCloseTo(LONG_SECONDS / PACE, 1);
       holesIn(played).forEach(({ edge, seconds }) => expect(edge, `a silence of ${seconds} seconds after ${change}`).toBeLessThan(0.05));
     }
+  });
+
+  test('a very slow computer pauses between two words, and not at the short silence inside one', async () => {
+    // Every word has a closed sound in the middle of it, as in "ladder", which is quiet for a moment too.
+    const [syllable, closed, between] = [0.2, 0.07, 0.16];
+    const whole = 2 * syllable + closed + between;
+    const isClosed = (t: number): boolean => t % whole >= syllable && t % whole < syllable + closed;
+    let pauses = 0;
+    for (let change = 0.5; change < 3; change += 0.1) {
+      const { speaker, played } = soundSystem();
+      void speaker.say(saying(LONG_SENTENCE), wordByWord((made) => (made < change ? 3 : 0.2), (t) => isClosed(t) || t % whole >= whole - between), () => undefined);
+      await vi.runAllTimersAsync();
+      const starts = played.map((_, i) => played.slice(0, i).reduce((sum, p) => sum + p.seconds, 0) * PACE);
+      const pausedAt = played.flatMap((piece, i) => (i > 0 && piece.at - (played[i - 1].at + played[i - 1].seconds) > 0.005 ? [starts[i]] : []));
+      pauses += pausedAt.length;
+      expect(pausedAt.filter(isClosed), `busy after ${change} seconds`).toEqual([]);
+    }
+    expect(pauses, 'it has to pause somewhere').toBeGreaterThan(10);
   });
 
   test('a pause in the middle of a sentence is still part of speaking, so that it does not listen to itself', async () => {

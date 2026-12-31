@@ -5,6 +5,8 @@ const HUSHED = 0.12;
 const SILENCE = 0.002;
 /** Frames in a row that have to be quiet. */
 const LONG_ENOUGH = 2;
+/** Quiet for this long is a gap between two words. Shorter may also be the closed lips or tongue in the middle of one. */
+const A_GAP = 8;
 
 function join(pieces: readonly Float32Array[]): Float32Array {
   const whole = new Float32Array(pieces.reduce((n, p) => n + p.length, 0));
@@ -26,6 +28,8 @@ export class Phrasing {
   private checked = 0;
   /** Where the last quiet moment is, counted in samples from the start of what is held. */
   private pause = 0;
+  /** Where the last one is that was long enough to be sure of. */
+  private gap = 0;
   private quiet = 0;
   /** Whether a word was heard since something was taken. The silence before it is no place to stop. */
   private begun = false;
@@ -42,7 +46,7 @@ export class Phrasing {
 
   add(sound: Float32Array): void {
     this.held = join([this.held, sound]);
-    for (; this.checked + this.frame <= this.held.length; this.checked += this.frame) this.listen(this.held.subarray(this.checked, this.checked + this.frame));
+    this.listenOn();
   }
 
   /** Everything there is, even if it stops in the middle of a word. */
@@ -55,6 +59,15 @@ export class Phrasing {
     return this.take(this.pause);
   }
 
+  /** Everything up to the last gap between two words. Nothing if there was none, although there may be shorter silences. */
+  takeUpToGap(): Float32Array {
+    return this.take(this.gap);
+  }
+
+  private listenOn(): void {
+    for (; this.checked + this.frame <= this.held.length; this.checked += this.frame) this.listen(this.held.subarray(this.checked, this.checked + this.frame));
+  }
+
   private listen(frame: Float32Array): void {
     const level = loudness(frame);
     this.loudest = Math.max(this.loudest, level);
@@ -62,16 +75,19 @@ export class Phrasing {
     this.quiet = isQuiet ? this.quiet + 1 : 0;
     this.begun ||= !isQuiet;
     // In the middle of the quiet frames, as far as possible from either word.
-    if (this.begun && this.quiet >= LONG_ENOUGH) this.pause = this.checked + this.frame - Math.floor((this.quiet * this.frame) / 2);
+    const middle = this.checked + this.frame - Math.floor((this.quiet * this.frame) / 2);
+    if (this.begun && this.quiet >= LONG_ENOUGH) this.pause = middle;
+    if (this.begun && this.quiet >= A_GAP) this.gap = middle;
   }
 
   private take(count: number): Float32Array {
     if (count === 0) return new Float32Array();
     const taken = this.held.slice(0, count);
     this.held = this.held.slice(count);
-    this.checked = Math.max(0, this.checked - count);
-    this.pause = 0;
+    // What is left begins somewhere else now, so it is listened through again.
+    this.checked = this.pause = this.gap = this.quiet = 0;
     this.begun = false;
+    this.listenOn();
     return taken;
   }
 }

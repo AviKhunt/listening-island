@@ -47,6 +47,13 @@ describe('finding room for a pause', () => {
     expect(phrasing.takeWords().length / RATE, 'and the next pause is found as well').toBeCloseTo(0.25, 1);
   });
 
+  test('knows a gap between two words from the short silence inside one, as before the d in "hundred"', () => {
+    const phrasing = phrase(tone(0.3), silence(0.12), tone(0.2), silence(0.03), tone(0.2));
+    expect(phrasing.takeUpToGap().length / RATE).toBeCloseTo(0.36, 2);
+    expect(phrasing.takeUpToGap(), 'there is no other gap yet').toHaveLength(0);
+    expect(phrasing.takeWords().length / RATE, 'but the short silence can still be found').toBeCloseTo(0.275, 2);
+  });
+
   test('loses nothing and repeats nothing, however it is taken', () => {
     const sound = Float32Array.from([tone(0.3), silence(0.1), tone(0.2), silence(0.05), tone(0.1)].flatMap((p) => Array.from(p)));
     const phrasing = new Phrasing(RATE);
