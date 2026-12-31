@@ -15,6 +15,8 @@ High above the clouds there is an island that nobody has spoken to for a very lo
 
 Listening Island runs in a browser tab. You talk to the turtle out loud or by typing, it answers, and what you say changes the sky. It remembers your name and what you told it, and every memory grows a flower you can touch.
 
+You can also practice with it. Say "practice an interview" and the turtle asks a question, listens until you are done, and tells you how you sounded.
+
 There is no account, no server and no API key. Everything you see and hear is made by code while you watch. The island uses no 3D models, no textures and no sound files.
 
 The project also has a [website](https://listening-island.vercel.app). It shows what happens when you say something, plays the film and offers every download in one place.
@@ -53,10 +55,24 @@ Then open http://localhost:5173 in Chrome. This is the website. The island is at
 | Dive into the ocean | The same, in the other direction |
 | Show me all of you | You step back far enough to see the turtle |
 | Sing me a song | It sings |
+| Practice an interview | It asks, listens and measures how you speak |
+| Practice a talk | The same, without a question |
 
 You can also just talk to it. Drag to look around, click the ground to walk, or use the arrow keys.
 
 The button in the corner opens a panel. There you can read what it remembers and what you talked about, delete either of them, and set the volume of the voice, the music and the weather.
+
+## Practice out loud
+
+![The turtle at night between lanterns, beside a card with the question, the length and the pace of an answer](docs/practice.jpg)
+
+Saying an answer out loud once makes the second time easier, and not everybody has somebody to say it to. In an interview Mossback asks one of twelve common questions and then says nothing until you say "I am done". The longer you speak, the more lights come into the sky.
+
+Then you see how long you spoke, your words per minute, your longest silence and the words you lean on, such as "you know" or "basically". A line shows where you spoke and where you were silent. You can read what it heard, answer once more and compare both tries.
+
+You can open it directly with [an interview](https://listening-island.vercel.app/play/?practice=interview) or [a talk](https://listening-island.vercel.app/play/?practice=talk).
+
+Everything is measured on your device, and none of it is saved. It measures how you speak and not whether your answer is right. The hearing model tends to leave out "um" and "uh", so it counts fewer of those than you say.
 
 ## How it works
 
@@ -76,7 +92,7 @@ The clouds: Near clouds are ray marched. Far clouds are a layered mesh, which co
 
 The mind: Wishes are understood by rules, so the sky answers at once. Prepared lines cover the common questions. A small optional model compares what you said with examples, so a wish in your own words works too. A language model, also optional, handles the rest.
 
-Serious things: When somebody sounds like they are in danger, the story stops and the page shows where to find real help. Word patterns look for this first, and the small model looks again once you have it. The language model never answers without that second look. This will not catch every sentence.
+Serious things: When somebody sounds like they are in danger, the story stops and the page shows where to find real help. Word patterns look for this first, and the small model looks again once you have it. The language model never answers without that second look. While you practice, the small model is wrong too often to interrupt you, so its doubts only add a line about where to find help to the results. This will not catch every sentence.
 
 The voice: A small neural voice speaks, and a second one an octave lower is added while it plays. Until you download it, Mossback hums and you read the words.
 
