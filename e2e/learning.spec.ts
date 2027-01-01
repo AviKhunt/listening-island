@@ -18,6 +18,18 @@ test('learns something new, from the one place it is allowed to ask', async ({ i
   elsewhere.filter(({ pathname }) => pathname.includes('/resolve/')).forEach(({ pathname }) => expect(pathname).toMatch(/\/resolve\/[0-9a-f]{40}\//));
 });
 
+test('what is downloaded on the front page is known to the turtle behind it, and the other way round', async ({ island, page }) => {
+  await page.goto('/?island=live');
+  await page.getByRole('button', { name: 'Say hello' }).click();
+  await expect(island.words).toHaveText('What are you called?');
+  const named = { has: page.getByText('Catch your meaning', { exact: true }) };
+  const onThePage = page.getByRole('region', { name: 'Take it with you' }).getByRole('listitem').filter(named);
+  await onThePage.getByRole('button', { name: /^Download/ }).click();
+  await expect(onThePage).toContainText('Ready');
+  await page.getByRole('button', { name: 'Memories and settings' }).click();
+  await expect(island.memories.getByRole('listitem').filter(named)).toContainText('Ready');
+});
+
 test('never downloads again by itself what the browser has thrown away', async ({ island, page, baseURL }) => {
   await page.addInitScript(() => localStorage.setItem('mossback.abilities', JSON.stringify(['voice', 'instinct'])));
   await page.goto(ISLAND);
