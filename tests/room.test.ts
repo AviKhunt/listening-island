@@ -36,6 +36,23 @@ test('every sound can be turned down without touching the others, and its echo g
   expect(strengths(room)).toEqual(before);
 });
 
+test('music and weather step back while the turtle speaks, and come back afterwards', () => {
+  const room = new Room(context);
+  const reaching = (from: Wire, share = 1): number => from.next.reduce((most, wire) => Math.max(most, wire.next.length === 0 ? share : reaching(wire, share * wire.gain.value)), 0);
+  const loudness = () => ({ voice: reaching(room.voice as unknown as Wire), music: reaching(room.music as unknown as Wire), world: reaching(room.world as unknown as Wire) });
+  const before = loudness();
+  room.speaking(true);
+  const during = loudness();
+  expect(during.voice).toBe(before.voice);
+  expect(during.music).toBeLessThan(before.music / 2);
+  expect(during.world).toBeLessThan(before.world * 0.7);
+  expect(during.world, 'the rain does not stop').toBeGreaterThan(before.world * 0.3);
+  room.speaking(false);
+  expect(loudness()).toEqual(before);
+  room.speaking(true, 'song');
+  expect(loudness().music, 'a song keeps more of its music').toBeGreaterThan(during.music);
+});
+
 test('half way up sounds about half as loud, which takes a quarter of the strength', () => {
   const room = new Room(context);
   const before = strengths(room).world;

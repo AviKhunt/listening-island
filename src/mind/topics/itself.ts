@@ -101,7 +101,7 @@ export const ITSELF: readonly Topic[] = [
   {
     id: 'food', feeling: 'calm',
     heard: /\b(?:do|what do|did) you (?:like to )?eat\b|\bare you hungry\b|\byour favou?rite food\b/,
-    lines: ['Clouds, mostly. The dark ones have more flavour.'],
+    lines: ['Clouds, mostly. The dark ones have more flavor.'],
   },
   { id: 'colour', feeling: 'calm', heard: /\byour favou?rite colou?r\b/, lines: ['The green that happens just after rain. I do not think your kind has named it yet.'] },
   { id: 'best-season', feeling: 'calm', heard: /\byour favou?rite (?:season|time of (?:year|day))\b|\bfavou?rite season\b/, lines: ['Whichever one is leaving. They are always prettiest at the door.'] },

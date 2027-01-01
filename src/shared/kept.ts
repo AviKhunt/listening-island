@@ -27,12 +27,13 @@ export async function isFilled(name: string, caches: CacheStorage | undefined): 
  * a word when there is no room to keep something, and a browser may throw it away at any time.
  */
 export async function isKept(name: ModelName, caches: CacheStorage | undefined = globalThis.caches): Promise<boolean> {
-  const { repo, revision, megabytes, apart = [] }: ModelInfo = MODELS[name];
+  const { repo, revision, megabytes, apart = [], before = [] }: ModelInfo = MODELS[name];
   try {
     const cache = await openIfThere(MODEL_CACHE, caches);
     if (!cache) return false;
     const files = (await cache.keys()).filter(({ url }) => url.includes(`/${repo}/resolve/${revision}/`));
-    if (!apart.every((file) => files.some(({ url }) => url.endsWith(`/${file}`)))) return false;
+    const isHere = (file: string): boolean => files.some(({ url }) => url.endsWith(`/${file}`));
+    if (!apart.every(isHere) && !before.some(isHere)) return false;
     const weights = files.filter(({ url }) => url.includes('.onnx'));
     const sizes = await Promise.all(weights.map(async (address) => bytesOf(await cache.match(address))));
     return sizes.reduce((sum, bytes) => sum + bytes, 0) >= megabytes * BYTES_PER_MEGABYTE * ENOUGH;

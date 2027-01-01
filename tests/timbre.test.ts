@@ -47,6 +47,16 @@ describe('the sound of its voice', () => {
     warned.mockRestore();
   });
 
+  test('is the former one for whoever has only that and no connection', async () => {
+    const { repo, revision, before } = MODELS.voice;
+    const { caches } = browser();
+    const former = Float32Array.from([0.75, 0.5]);
+    await (await caches.open(MODEL_CACHE)).put(`https://huggingface.co/${repo}/resolve/${revision}/${before[0]}`, new Response(former.slice()));
+    const offline = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    expect(await fetchTimbre({ caches, fetch: offline })).toEqual(former);
+    expect(await fetchTimbre({ caches, fetch: async () => new Response(SOUND.slice()) }), 'until there is a connection').toEqual(SOUND);
+  });
+
   test('says so when it did not arrive, and keeps nothing', async () => {
     const { opened, ...around } = browser(() => new Response(null, { status: 503 }));
     await expect(fetchTimbre(around)).rejects.toThrow('The voice could not be downloaded (503).');

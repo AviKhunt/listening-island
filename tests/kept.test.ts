@@ -36,6 +36,13 @@ describe('whether a model is still in this browser', () => {
     expect(await isKept('voice', await browserWith({ ...weights, [at(timbre)]: 256_000 }))).toBe(true);
   });
 
+  test('whoever has an earlier voice of the same model is not asked to download it all again', async () => {
+    const { repo: from, revision: version, before } = MODELS.voice;
+    const at = (file: string): string => `https://huggingface.co/${from}/resolve/${version}/${file}`;
+    const weights = { [at('onnx/flow_lm_q4f16.onnx_data')]: 27_000_000, [at('onnx/mimi_decoder_q4f16.onnx_data')]: 13_700_000 };
+    expect(await isKept('voice', await browserWith({ ...weights, [at(before[0])]: 256_000 }))).toBe(true);
+  });
+
   test('an older version of it does not count', async () => {
     expect(await isKept('hearing', await browserWith({ [address('onnx/encoder_model_quantized.onnx', 'main')]: ENCODER, [address('onnx/decoder_model_merged_quantized.onnx', 'main')]: DECODER }))).toBe(false);
   });

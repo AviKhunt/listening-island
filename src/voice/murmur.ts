@@ -4,14 +4,14 @@ import { clamp, lerp, seeded, TAU } from '../shared/math';
 /** Samples per second, the same as the neural voice so that both go through the same effects. */
 export const MURMUR_RATE = 24000;
 
-const SYLLABLE_SECONDS = 0.23;
+const SYLLABLE_SECONDS = 0.27;
 const PAUSES: Readonly<Record<string, number>> = { ',': 0.2, ';': 0.25, ':': 0.25, '.': 0.38, '!': 0.38, '?': 0.38, '…': 0.55 };
 /** Low, but not so low that small speakers lose it. */
-const BASE_PITCH = 116;
+const BASE_PITCH = 100;
 /** How much of each breath the lips hold back, which thins the boom and lets the vowels through. */
 const LIPS = 0.94;
 /** The first three resonances of each vowel, lowered for a very long throat. */
-const THROAT = 0.8;
+const THROAT = 0.69;
 const VOWELS: Readonly<Record<string, readonly [number, number, number]>> = {
   a: [700, 1120, 2440], e: [530, 1720, 2450], i: [390, 1900, 2550], o: [560, 860, 2400], u: [430, 1020, 2240], y: [400, 1850, 2500],
 };

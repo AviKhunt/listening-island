@@ -9,10 +9,11 @@ const LONGEST_WAVE_SECONDS = 1 / 70;
 const COMPARED_SECONDS = 0.012;
 /** Every third sample is plenty for comparing two waves. */
 const STRIDE = 3;
-const UNDERTONE = 0.62;
-const VOICE = 0.8;
-/** Only the lowest part of the undertone is kept, so that words stay clear. */
-const UNDERTONE_CUTOFF = 900;
+/** Felt more than heard. Any louder, and it blurs the words. */
+const UNDERTONE = 0.3;
+const VOICE = 0.95;
+/** Only the lowest part of the undertone is kept, well below the sounds that tell words apart. */
+const UNDERTONE_CUTOFF = 300;
 
 interface Head {
   /** How far behind the newest sample it reads. */

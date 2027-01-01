@@ -14,9 +14,14 @@ const strength = (pcm: Float32Array, hz: number, rate = RATE) => {
 describe('making a voice enormous', () => {
   test('adds a layer an octave below and keeps the voice itself', () => {
     const out = new Deepen(RATE).process(tone(200, 1));
-    expect(strength(out, 100)).toBeGreaterThan(0.08);
-    expect(strength(out, 200)).toBeGreaterThan(0.25);
+    expect(strength(out, 100)).toBeGreaterThan(0.04);
+    expect(strength(out, 200)).toBeGreaterThan(0.35);
     expect(strength(out, 330)).toBeLessThan(0.05);
+  });
+
+  test('leaves the sounds that tell words apart almost to the voice itself', () => {
+    const out = new Deepen(RATE).process(tone(1800, 1));
+    expect(strength(out, 1800) / strength(out, 900)).toBeGreaterThan(30);
   });
 
   test('sounds the same however the sound is cut into pieces', () => {

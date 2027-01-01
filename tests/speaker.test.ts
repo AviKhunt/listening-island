@@ -34,6 +34,8 @@ const holesIn = (played: readonly Played[]): { readonly seconds: number; readonl
 function soundSystem() {
   const played: Played[] = [];
   const heard = { loudness: 0 };
+  /** How much of the difference between loud and quiet is taken away. */
+  const ratios = vi.fn();
   let willing = Infinity;
   /** Its own clock stands still while the sound is held back. */
   const clock = { stoppedAt: null as number | null, behind: 0 };
@@ -49,6 +51,7 @@ function soundSystem() {
     readonly positionY = {};
     readonly positionZ = {};
     readonly fftSize = 1024;
+    readonly ratio = { setValueAtTime: ratios };
     panningModel = 'equalpower';
     connect<T>(to: T): T {
       return to;
@@ -74,7 +77,7 @@ function soundSystem() {
       whenItIs(at, () => this.onended?.());
     }
   }
-  ['GainNode', 'AnalyserNode', 'PannerNode', 'BiquadFilterNode'].forEach((name) => vi.stubGlobal(name, Wire));
+  ['GainNode', 'AnalyserNode', 'PannerNode', 'BiquadFilterNode', 'DynamicsCompressorNode'].forEach((name) => vi.stubGlobal(name, Wire));
   vi.stubGlobal('AudioBufferSourceNode', Source);
   const speaking = vi.fn();
   const room = {
@@ -85,7 +88,7 @@ function soundSystem() {
     ease: vi.fn(),
     speaking,
   } as unknown as Room;
-  return { speaker: new Speaker(room), played, heard, speaking, hold, refuseAfter: (count: number): void => void (willing = count) };
+  return { speaker: new Speaker(room), played, heard, speaking, ratios, hold, refuseAfter: (count: number): void => void (willing = count) };
 }
 
 /** Half a second of sound for every sentence, in small pieces. */
@@ -97,7 +100,8 @@ async function* saying(...sentences: readonly string[]): AsyncGenerator<string> 
   yield* sentences;
 }
 
-const PIECE = 0.08;
+/** As much as the voice makes at a time. */
+const PIECE = 0.16;
 const [WORD, BETWEEN] = [0.32, 0.16];
 /** Sixteen syllables, which take about four seconds to say. */
 const LONG_SENTENCE = 'I remember when the moon was a little closer to the sea than it is.';
@@ -228,11 +232,22 @@ describe('speaking', () => {
     const { speaker, speaking } = soundSystem();
     void speaker.say(saying('Listen.'), steady, () => undefined);
     await vi.advanceTimersByTimeAsync(300);
-    expect(speaking.mock.lastCall).toEqual([true]);
+    expect(speaking.mock.lastCall).toEqual([true, 'speech']);
     expect(speaker.speaking).toBe(true);
     await vi.runAllTimersAsync();
     expect(speaking.mock.lastCall).toEqual([false]);
     expect(speaker.speaking).toBe(false);
+  });
+
+  test('evens out speech, and lets a song swell and fade', async () => {
+    const { speaker, ratios, speaking } = soundSystem();
+    void speaker.say(saying('It rained.'), steady, () => undefined);
+    await vi.runAllTimersAsync();
+    expect(ratios.mock.lastCall?.[0]).toBeGreaterThan(1);
+    void speaker.sing(new Float32Array(MURMUR_RATE));
+    expect(ratios.mock.lastCall?.[0]).toBe(1);
+    expect(speaking).toHaveBeenLastCalledWith(true, 'song');
+    await vi.runAllTimersAsync();
   });
 
   test('is quiet at once when hushed', async () => {

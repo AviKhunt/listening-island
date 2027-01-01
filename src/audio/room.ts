@@ -6,8 +6,8 @@ const OPEN_AIR = 20000;
 const UNDER_WATER = 520;
 /** How strong every kind of sound is at full volume, so that they sit well together. */
 const MIX = { voice: 1, world: 0.9, music: 0.5 } as const;
-/** Music steps back while Mossback speaks. */
-const DUCKED = 0.42;
+/** Music and weather step back while Mossback speaks, the music further. A song needs its music. */
+const DUCKED = { speech: { music: 0.3, world: 0.55 }, song: { music: 0.42, world: 1 } } as const;
 
 const FORWARD = new Vector3();
 const UP = new Vector3();
@@ -31,7 +31,7 @@ export class Room {
   readonly echoes: Readonly<Record<VolumeName, GainNode>>;
   private readonly out: DynamicsCompressorNode;
   private readonly volume: GainNode;
-  private readonly duck: GainNode;
+  private readonly ducks: Readonly<Record<'music' | 'world', GainNode>>;
   private readonly water: BiquadFilterNode;
 
   constructor(readonly context: AudioContext) {
@@ -42,12 +42,12 @@ export class Room {
     this.voice = gain(MIX.voice);
     this.world = gain(MIX.world);
     this.music = gain(MIX.music);
-    this.duck = gain(1);
+    this.ducks = { music: gain(1), world: gain(1) };
     this.echoes = { voice: gain(1), world: gain(1), music: gain(1) };
     const tail = new ConvolverNode(context, { buffer: this.draw([1, 2].map((seed) => echo(context.sampleRate, ECHO_SECONDS, seed))) });
     this.voice.connect(this.out);
-    this.world.connect(this.water);
-    this.music.connect(this.duck).connect(this.water);
+    this.world.connect(this.ducks.world).connect(this.water);
+    this.music.connect(this.ducks.music).connect(this.water);
     this.water.connect(this.out);
     NAMES.forEach((name) => this.echoes[name].connect(tail));
     tail.connect(gain(0.5)).connect(this.out);
@@ -66,8 +66,8 @@ export class Room {
     this.ease(this.water.frequency, OPEN_AIR * (UNDER_WATER / OPEN_AIR) ** depth, 0.5);
   }
 
-  speaking(now: boolean): void {
-    this.ease(this.duck.gain, now ? DUCKED : 1, now ? 0.25 : 1.4);
+  speaking(now: boolean, what: keyof typeof DUCKED = 'speech'): void {
+    (['music', 'world'] as const).forEach((name) => this.ease(this.ducks[name].gain, now ? DUCKED[what][name] : 1, now ? 0.25 : 1.4));
   }
 
   mute(silent: boolean): void {

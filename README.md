@@ -94,7 +94,7 @@ The mind: Wishes are understood by rules, so the sky answers at once. Prepared l
 
 Serious things: When somebody sounds like they are in danger, the story stops and the page shows where to find real help. Word patterns look for this first, and the small model looks again once you have it. The language model never answers without that second look. While you practice, the small model is wrong too often to interrupt you, so its doubts only add a line about where to find help to the results. This will not catch every sentence.
 
-The voice: A small neural voice speaks, and a second one an octave lower is added while it plays. Until you download it, Mossback hums and you read the words.
+The voice: A small neural voice speaks, and a quiet second one an octave lower is added while it plays. Music and weather step back so that every word stays clear. The model is downloaded in four-bit numbers and unpacked once while it loads, which makes it more than twice as fast on a processor. The graph for that is `src/voice/flow-unpacked.onnx`, made from the original by `tools/unpack-voice.py`. Until you download the voice, Mossback hums and you read the words.
 
 The music: It is composed as you listen, with a different mood for dawn, day, dusk, night, rain, space and sea.
 

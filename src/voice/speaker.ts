@@ -12,11 +12,11 @@ import { Runway } from './runway';
 export type VoiceSource = (sentence: string) => AsyncIterable<Float32Array>;
 
 /** Slower is also deeper, exactly as with a slowed-down tape. */
-export const PACE = 0.84;
+export const PACE = 0.97;
 /** Seconds a syllable takes before it is slowed down. */
-const SYLLABLE_SECONDS = 0.26;
+const SYLLABLE_SECONDS = 0.295;
 /** Measured on sixty sentences: every one takes a moment by itself, and a little more for each syllable. */
-const [ANY_SENTENCE, EACH_SYLLABLE] = [0.89, 0.193];
+const [ANY_SENTENCE, EACH_SYLLABLE] = [1.1, 0.208];
 const secondsOf = (sentence: string): number => ANY_SENTENCE + syllablesIn(sentence) * EACH_SYLLABLE;
 /** Seconds a syllable lasts by the time it is heard. */
 export const SPOKEN_SYLLABLE = SYLLABLE_SECONDS / PACE;
@@ -27,7 +27,13 @@ const RECHECK_MS = 100;
 /** The sound system's clock moves in small steps, and this much early is on time. */
 const ON_TIME = 0.03;
 /** Loud enough to stand over the music and the weather. */
-const LOUDNESS = 2;
+const LOUDNESS = 2.8;
+/** Consonants lie around this pitch. They are what tells one word from another, and small speakers swallow them first. */
+const CONSONANTS = { type: 'peaking', frequency: 3000, Q: 0.7, gain: 4 } as const;
+/** Nothing below this belongs to a voice. */
+const RUMBLE = { type: 'highpass', frequency: 60, Q: 0.7 } as const;
+/** Brings the ends of words, which it swallows, closer to the loud beginnings. */
+const EVENLY = { threshold: -30, knee: 12, ratio: 3, attack: 0.005, release: 0.12 } as const;
 /** Samples to work through before the picture gets its turn. */
 const AT_ONCE = Math.ceil(0.24 * MURMUR_RATE);
 /** With less than this left to listen to, a word is begun although its end has not been made yet. Longer than the page is ever too busy to look. */
@@ -35,7 +41,9 @@ const NEARLY_OUT = 0.4;
 /** After waiting this long for a slow computer, it says whatever words there are, with pauses in between. */
 const LONGEST_WAIT = 6;
 const BREATH_SECONDS = 0.3;
-const ECHO = 0.26;
+/** Enough to hear how large the place is. What comes back is dull, so that it does not cover the next word. */
+const ECHO = 0.12;
+const ECHO_CUTOFF = 2500;
 const JAW_GAIN = 5.5;
 
 interface Utterance {
@@ -58,7 +66,7 @@ interface Delivery {
   isMidWord: boolean;
 }
 
-/** Mossback's throat: takes thin, ordinary speech and makes it come from something the size of an island. */
+/** Mossback's throat: makes speech come from something the size of an island, and keeps every word of it clear. */
 export class Speaker {
   /** Loudness right now, 0..1, for the jaw. */
   level = 0;
@@ -66,6 +74,7 @@ export class Speaker {
   private readonly meter: AnalyserNode;
   private readonly samples: Float32Array<ArrayBuffer>;
   private readonly panner: PannerNode;
+  private readonly even: DynamicsCompressorNode;
   private readonly sounding = new Set<AudioBufferSourceNode>();
   private readonly runway = new Runway();
   private cursor = 0;
@@ -79,13 +88,13 @@ export class Speaker {
     this.meter = new AnalyserNode(context, { fftSize: 1024 });
     this.samples = new Float32Array(this.meter.fftSize);
     this.panner = new PannerNode(context, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: 42, rolloffFactor: 0.35 });
-    const chest = new BiquadFilterNode(context, { type: 'lowshelf', frequency: 150, gain: 5 });
-    const nose = new BiquadFilterNode(context, { type: 'peaking', frequency: 2800, Q: 0.8, gain: -2 });
-    const air = new BiquadFilterNode(context, { type: 'highshelf', frequency: 7000, gain: -5 });
     this.input.connect(this.meter);
     const strength = new GainNode(context, { gain: LOUDNESS });
-    this.input.connect(chest).connect(nose).connect(air).connect(strength).connect(this.panner).connect(room.voice);
-    strength.connect(new GainNode(context, { gain: ECHO })).connect(room.echoes.voice);
+    const [cleared, clear] = [new BiquadFilterNode(context, RUMBLE), new BiquadFilterNode(context, CONSONANTS)];
+    this.even = new DynamicsCompressorNode(context, EVENLY);
+    this.input.connect(cleared).connect(clear).connect(this.even).connect(strength).connect(this.panner).connect(room.voice);
+    const dull = new BiquadFilterNode(context, { type: 'lowpass', frequency: ECHO_CUTOFF });
+    strength.connect(new GainNode(context, { gain: ECHO })).connect(dull).connect(room.echoes.voice);
   }
 
   /** Follows the shape of your ears as well as the direction, for headsets. */
@@ -100,7 +109,7 @@ export class Speaker {
 
   /** Speaks each sentence as soon as it is known. Resolves with everything that was heard, once it is quiet again. */
   async say(sentences: AsyncIterable<string>, source: VoiceSource, onSentence: (text: string) => void): Promise<string> {
-    const turn = this.begin();
+    const turn = this.begin('speech');
     const heard: string[] = [];
     try {
       for await (const sentence of sentences) {
@@ -121,7 +130,7 @@ export class Speaker {
 
   /** Plays something at its own pitch, such as a song. */
   async sing(sound: Float32Array): Promise<void> {
-    const turn = this.begin();
+    const turn = this.begin('song');
     const whole = async function* (): AsyncGenerator<Float32Array> {
       yield sound;
     };
@@ -156,13 +165,15 @@ export class Speaker {
     this.level = lerp(this.level, loud, 1 - Math.exp(-dt * (loud > this.level ? 26 : 11)));
   }
 
-  private begin(): number {
+  private begin(what: 'speech' | 'song'): number {
     const { context } = this.room;
     if (this.speaking) this.hush();
     this.input.gain.cancelScheduledValues(context.currentTime);
     this.input.gain.setTargetAtTime(1, context.currentTime + 0.05, 0.01);
     this.cursor = 0;
-    this.room.speaking(true);
+    // A song is meant to swell and to fade.
+    this.even.ratio.setValueAtTime(what === 'song' ? 1 : EVENLY.ratio, context.currentTime);
+    this.room.speaking(true, what);
     return ++this.turn;
   }
 
