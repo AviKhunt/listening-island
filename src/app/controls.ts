@@ -9,6 +9,10 @@ export interface Gaze {
 export interface ControlEvents {
   /** Dragged by this many pixels. */
   look(dx: number, dy: number): void;
+  /** Whether there is something at this place that wants to be stroked, and not pushed aside to look around. */
+  grips(x: number, y: number): boolean;
+  /** A hand on it went this many pixels further, and is here now. */
+  stroke(distance: number, x: number, y: number): void;
   /** Pressed and let go without dragging, at this place on the screen. */
   tap(x: number, y: number): void;
   hover(x: number, y: number): void;
@@ -38,7 +42,7 @@ const isElsewhere = (target: EventTarget | null): boolean => isTyping(target) ||
 export class Controls {
   private readonly held = new Set<Movement>();
   private readonly fingers = new Map<number, { x: number; y: number }>();
-  private pressed: { readonly x: number; readonly y: number; readonly at: number; dragged: boolean } | null = null;
+  private pressed: { readonly x: number; readonly y: number; readonly at: number; readonly strokes: boolean; dragged: boolean } | null = null;
   private spread = 0;
 
   /** Behind text, the wheel and the keys belong to the page, which has to be scrolled.
@@ -61,7 +65,7 @@ export class Controls {
     // Touching the world means you are done typing.
     if (isTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    this.pressed = this.fingers.size === 1 ? { x: e.clientX, y: e.clientY, at: e.timeStamp, dragged: false } : null;
+    this.pressed = this.fingers.size === 1 ? { x: e.clientX, y: e.clientY, at: e.timeStamp, strokes: this.events.grips(e.clientX, e.clientY), dragged: false } : null;
     this.spread = this.distance();
   };
 
@@ -83,7 +87,8 @@ export class Controls {
     if (!pressed) return;
     if (!pressed.dragged && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < DRAG_PIXELS) return;
     pressed.dragged = true;
-    this.events.look(dx, dy);
+    if (pressed.strokes) this.events.stroke(Math.hypot(dx, dy), e.clientX, e.clientY);
+    else this.events.look(dx, dy);
   };
 
   private readonly up = (e: PointerEvent): void => {

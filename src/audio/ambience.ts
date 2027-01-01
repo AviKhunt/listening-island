@@ -1,7 +1,7 @@
 import { clamp, lerp } from '../shared/math';
 import type { Air } from '../world/director';
 import type { Room } from './room';
-import { bubble, chirp, cricket, WHALE_RATE, whaleSong, whiteNoise } from './tones';
+import { bubble, chirp, cricket, purr, WHALE_RATE, whaleSong, whiteNoise } from './tones';
 
 const VARIETY = 8;
 const BIRDS_PER_SECOND = 0.55;
@@ -9,6 +9,7 @@ const BUBBLES_PER_SECOND = 0.9;
 const DROPS_PER_SECOND = 9;
 const SPEED_OF_SOUND = 120;
 const WHALE_SONGS = 3;
+const PURR = 0.5;
 /** Seconds a whale waits before she sings again. */
 const WHALE_PAUSE = [16, 34] as const;
 
@@ -21,6 +22,8 @@ interface Bed {
 export class Ambience {
   /** The ground shaking, 0..1. */
   rumble = 0;
+  /** How good a hand on its head feels, 0..1. */
+  bliss = 0;
   private readonly noise: AudioBuffer;
   private readonly chirps: readonly AudioBuffer[];
   private readonly bubbles: readonly AudioBuffer[];
@@ -32,6 +35,7 @@ export class Ambience {
   private readonly shaking: Bed;
   private readonly depths: Bed;
   private readonly crickets: GainNode;
+  private readonly purring: GainNode;
   private clock = 0;
 
   constructor(private readonly room: Room) {
@@ -49,6 +53,11 @@ export class Ambience {
     this.depths = this.bed('lowpass', 160, 0.8);
     this.crickets = new GainNode(context, { gain: 0 });
     this.crickets.connect(room.world);
+    this.purring = new GainNode(context, { gain: 0 });
+    this.purring.connect(room.world);
+    const humming = new AudioBufferSourceNode(context, { buffer: room.draw([purr(rate)]), loop: true });
+    humming.connect(this.purring);
+    humming.start();
     [-0.7, 0.25, 0.8].forEach((pan, i) => {
       const source = new AudioBufferSourceNode(context, { buffer: room.draw([cricket(rate, i + 3)]), loop: true, playbackRate: lerp(0.94, 1.06, i / 2) });
       source.connect(new StereoPannerNode(context, { pan })).connect(this.crickets);
@@ -70,6 +79,7 @@ export class Ambience {
     room.ease(this.shaking.gain.gain, this.rumble * 1.5, 0.12);
     room.ease(this.depths.gain.gain, air.sea * 0.5 + air.space * 0.06, 0.8);
     room.ease(this.crickets.gain, night * (air.season[1] + air.season[0] * 0.5 + air.season[2] * 0.3) * (1 - air.rain) * here * 0.045, 1.2);
+    room.ease(this.purring.gain, this.bliss * PURR, 0.25);
     room.submerge(air.sea);
 
     this.singWhale(dt, air.wonders.whale);

@@ -1,7 +1,7 @@
 import { Group, Vector3, type Quaternion } from 'three';
 import type { Env } from '../render/env';
 import { clamp, damp, lerp, smoothstep, TAU } from '../shared/math';
-import { FEELINGS, mixFeelings, type Feeling, type FeelingName } from './feelings';
+import { BLISS, FEELINGS, mixFeelings, type Feeling, type FeelingName } from './feelings';
 import { Flippers } from './flippers';
 import { Head, type HeadParts } from './head';
 import { Spring } from './motion';
@@ -18,6 +18,8 @@ const UP = new Vector3(0, 1, 0);
 const REACH_OF_EYES = { yaw: 0.72, pitch: 0.42 } as const;
 
 const SUNKEN = -46;
+/** Radians. */
+const LEANS_IN = 0.16;
 
 /** Mossback: a head on a long neck, four flippers, and the timing that makes them feel alive. */
 export class Creature {
@@ -27,6 +29,10 @@ export class Creature {
   rise = 0;
   /** Loudness of its voice right now, which moves the jaw. */
   voice = 0;
+  /** How good the hand on its head feels, 0..1. */
+  bliss = 0;
+  /** Which side that hand is on, -1..1, because it leans into it. */
+  handSide = 0;
   stance: Stance = 'asleep';
   private readonly neck: Neck;
   private readonly flippers: Flippers;
@@ -100,7 +106,7 @@ export class Creature {
     this.place.z.step(at.z + Math.sin(t * 0.19 + 2) * 0.5, heavy, 1, dt);
     this.turn.yaw.step(yaw + Math.sin(t * 0.17) * 0.025 + extra.yaw, 0.34, 1, dt);
     this.turn.pitch.step(pitch + Math.sin(t * 0.29) * 0.018 + extra.pitch, 0.42, 1, dt);
-    this.turn.roll.step(this.feeling.tilt + Math.sin(t * 0.21 + 0.6) * 0.022, 0.3, 1, dt);
+    this.turn.roll.step(this.feeling.tilt + Math.sin(t * 0.21 + 0.6) * 0.022 - this.handSide * this.bliss * LEANS_IN, 0.3, 1, dt);
 
     const g = this.head.group;
     g.position.set(this.place.x.value, this.place.y.value, this.place.z.value);
@@ -136,13 +142,13 @@ export class Creature {
 
   private moveFace(dt: number, target: Vector3): void {
     this.feeling = mixFeelings(this.feeling, this.wanted, 1 - Math.exp(-dt * 2.4));
-    const f = this.feeling;
+    const f = mixFeelings(this.feeling, BLISS, this.bliss);
     const blink = this.blink();
     const open = this.jaw.step(clamp(this.voice), 5, 0.8, dt);
     this.head.openJaw(clamp(open) * 0.62);
     this.head.brow.value.set(f.brow + this.voice * 0.12, f.worry, f.smile);
     this.head.pupil.value = damp(this.head.pupil.value, f.pupil, 3, dt);
-    this.head.wake.value = smoothstep(-0.2, 0.25, f.upper);
+    this.head.wake.value = smoothstep(-0.2, 0.25, this.feeling.upper);
     if (this.clock > this.saccade.until) {
       const wide = 0.05;
       this.saccade = { yaw: (Math.random() - 0.5) * wide, pitch: (Math.random() - 0.5) * wide * 0.6, until: this.clock + 0.6 + Math.random() * 2.4 };

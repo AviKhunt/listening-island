@@ -148,6 +148,28 @@ describe('glancing at something', () => {
     expect(w.ahead().dot(before)).toBeGreaterThan(0.995);
   });
 
+  test('remembers where it came from when there is more to see up there', () => {
+    const w = new Walker([]);
+    const before = w.ahead();
+    const sky = new Vector3(w.eye.x, w.eye.y + 60, w.eye.z - 80);
+    w.glance(sky, 4);
+    run(w, 3.5);
+    w.glance(sky, 4);
+    run(w, 9);
+    expect(w.ahead().dot(before)).toBeGreaterThan(0.995);
+  });
+
+  test('can last until somebody has finished, and only then goes back', () => {
+    const w = new Walker([]);
+    const before = w.ahead();
+    w.glance(new Vector3(w.eye.x, w.eye.y + 60, w.eye.z - 80), Infinity);
+    run(w, 60);
+    expect(w.pitch).toBeGreaterThan(0.5);
+    w.lookBack();
+    run(w, 5);
+    expect(w.ahead().dot(before)).toBeGreaterThan(0.995);
+  });
+
   test('lets the visitor look elsewhere instead', () => {
     const w = new Walker([]);
     w.glance(new Vector3(w.eye.x, w.eye.y + 60, w.eye.z - 80), 4);

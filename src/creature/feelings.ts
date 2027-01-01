@@ -30,6 +30,9 @@ export const FEELINGS = {
   asleep: { upper: -0.34, lower: 0.3, slant: 0.2, squint: 0, brow: -0.3, worry: 0.2, smile: 0.3, pupil: 0.5, tilt: 0 },
 } as const satisfies Record<string, Feeling>;
 
+/** What a hand on its head does to its face. It is no feeling that words can bring about. */
+export const BLISS: Feeling = { upper: -0.26, lower: 0.28, slant: 0.5, squint: 0.55, brow: 0.3, worry: 0.1, smile: 1, pupil: 0.6, tilt: 0.02 };
+
 export type FeelingName = keyof typeof FEELINGS;
 
 export const isFeeling = (name: string): name is FeelingName => name in FEELINGS;

@@ -2,6 +2,8 @@ import type { Notice } from '../ui/notice';
 import type { Abilities } from './abilities';
 
 const OFFER_SECONDS = 40;
+const TIP = 'The turtle likes to be stroked. Drag anywhere else to look around.';
+const TIP_SECONDS = 9;
 
 const SUGGESTIONS = {
   voice: { why: 'The turtle is humming because its voice has not been downloaded. It speaks real words once it has.', label: 'Download voice' },
@@ -13,8 +15,16 @@ type Offered = keyof typeof SUGGESTIONS;
 export class Offers {
   private made: ReadonlySet<Offered> = new Set();
   private missedMind = false;
+  private hasIntroduced = false;
 
   constructor(private readonly abilities: Pick<Abilities, 'view' | 'fetch' | 'megabytesFor'>, private readonly notice: Notice) {}
+
+  /** For somebody who is here for the first time. Once is enough. */
+  introduce(): void {
+    if (this.hasIntroduced || this.notice.waiting) return;
+    this.hasIntroduced = true;
+    this.notice.show(TIP, TIP_SECONDS);
+  }
 
   /** Somebody asked something that a language model would have answered better. */
   puzzled(): void {

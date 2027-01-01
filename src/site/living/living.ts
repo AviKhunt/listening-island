@@ -1,4 +1,5 @@
 import '../../ui/style.css';
+import '../../ui/play.css';
 import '../../ui/practice.css';
 import { forgetLost } from '../../app/abilities';
 import { App } from '../../app/app';
@@ -42,7 +43,6 @@ const NOTICES_EVERY = 160;
 const WATCHES_FOR = 1400;
 /** How far down the screen a text begins when the turtle looks over it. */
 const LOOKS_OVER = 0.52;
-const PRACTICE = { interview: 'Practice an interview', talk: 'Practice a talk' } as const;
 
 const isQuality = (name: string | null): name is Quality['name'] => name !== null && name in QUALITIES;
 const greeting = (name: string): string => `Welcome back, ${name}. It has gone back to sleep. Say hello.`;
@@ -107,7 +107,7 @@ class Living {
     page.speak.addEventListener('click', () => void app.listenTo(), { signal });
     page.memories.addEventListener('click', () => app.showMemories(), { signal });
     this.offerSentences();
-    document.querySelectorAll<HTMLAnchorElement>('a[href*="practice="]').forEach((link) => link.addEventListener('click', (event) => this.practice(event, link), { signal }));
+    document.querySelectorAll<HTMLAnchorElement>('a[data-say]').forEach((link) => link.addEventListener('click', (event) => this.stay(event, link), { signal }));
     page.tell.addEventListener('submit', (event) => {
       event.preventDefault();
       const loved = String(new FormData(page.tell).get('loved') ?? '').trim();
@@ -140,10 +140,10 @@ class Living {
   }
 
   /** Everything needed for it is here already, so nobody has to leave the page. */
-  private practice(event: MouseEvent, link: HTMLAnchorElement): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+  private stay(event: MouseEvent, { dataset }: HTMLAnchorElement): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || !dataset.say) return;
     event.preventDefault();
-    void this.app.say(link.search.includes('talk') ? PRACTICE.talk : PRACTICE.interview);
+    void this.app.say(dataset.say);
   }
 
   /** It keeps quiet during the film, and watches it too. */
@@ -171,7 +171,7 @@ class Living {
     const screen = { width: this.root.clientWidth, height: this.root.clientHeight };
     const boxes: readonly Box[] = this.plates.map((plate) => plate.getBoundingClientRect());
     const isAtTop = scrollY < screen.height * 0.4;
-    const reading = isAtTop || this.news?.practicing ? null : readNow(boxes, screen);
+    const reading = isAtTop || this.news?.busy ? null : readNow(boxes, screen);
     const room = roomBeside(reading === null ? null : boxes[reading]!, screen);
     const isAsleepAtTop = isAtTop && this.news?.state !== 'awake' && this.news?.state !== 'waking';
     this.app.leanTo(isAsleepAtTop ? besideTitle(screen) : room);
@@ -187,7 +187,7 @@ class Living {
     this.news = news;
     const { page, root } = this;
     root.dataset.state = news.state;
-    root.classList.toggle('is-practicing', news.practicing);
+    root.classList.toggle('is-busy', news.busy);
     paint(root, news.mood);
     this.still.textContent = news.resting ? 'Let the island move' : 'Stop the movement';
     this.sound.textContent = news.sound ? 'Turn the sound off' : 'Turn the sound on';
@@ -197,12 +197,12 @@ class Living {
     if (news.name) page.cameBack.textContent = cameBack(news.name);
     // It has asked for a name, and whoever pressed the button that woke it has nothing in their hands. By then the field is there.
     if (before?.state === 'waking' && news.state === 'awake') queueMicrotask(() => nothingFocused() && this.app.awaitAnswer());
-    if (before?.state !== news.state || before.practicing !== news.practicing) {
-      // While somebody practices, or once the title has gone, nothing invisible should catch the keyboard.
+    if (before?.state !== news.state || before.busy !== news.busy) {
+      // While somebody practices or draws, or once the title has gone, nothing invisible should catch the keyboard.
       const parts = [...document.querySelectorAll<HTMLElement>('main, .top, .foot')];
       // The link that was pressed goes away with the page, and the keyboard goes on where the answer goes.
-      if (news.practicing && parts.some((part) => part.contains(document.activeElement))) queueMicrotask(() => this.app.awaitAnswer());
-      parts.forEach((part) => (part.inert = news.practicing));
+      if (news.busy && parts.some((part) => part.contains(document.activeElement))) queueMicrotask(() => this.app.awaitAnswer());
+      parts.forEach((part) => (part.inert = news.busy));
       page.hero.querySelectorAll<HTMLElement>('.hero-words, .hero-choices').forEach((part) => (part.inert = news.state !== 'asleep'));
       if (this.plates.length > 0) this.makeRoom();
     }

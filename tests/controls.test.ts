@@ -12,7 +12,9 @@ function setting({ letters = true, isBehindText = false } = {}) {
   const surface = document.createElement('canvas');
   surface.setPointerCapture = (): void => undefined;
   document.body.replaceChildren(surface);
-  const events = { look: vi.fn(), tap: vi.fn(), hover: vi.fn(), zoom: vi.fn(), steer: vi.fn(), gaze: vi.fn() };
+  /** Whatever lies below this line can be stroked. */
+  const isHead = (y: number): boolean => y >= 1000;
+  const events = { look: vi.fn(), tap: vi.fn(), hover: vi.fn(), zoom: vi.fn(), steer: vi.fn(), gaze: vi.fn(), grips: vi.fn((_x: number, y: number) => isHead(y)), stroke: vi.fn() };
   const choice = { letters };
   new Controls(surface, events, () => choice.letters, isBehindText);
   const pointer = (type: string, x: number, y: number, pointerId = 1): void => void surface.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId, button: 0, bubbles: true }));
@@ -127,8 +129,36 @@ describe('behind the text of a website', () => {
     pointer('pointerdown', 10, 10);
     pointer('pointerup', 10, 10);
     expect(events.tap).toHaveBeenCalledWith(10, 10);
-    pointer('pointerdown', 10, 10);
-    pointer('pointermove', 60, 10);
+    pointer('pointerdown', 10, 300);
+    pointer('pointermove', 60, 300);
     expect(events.look).toHaveBeenCalledWith(50, 0);
+  });
+});
+
+describe('a hand on its head', () => {
+  test('strokes it, and does not turn the view', () => {
+    const { events, pointer } = setting();
+    pointer('pointerdown', 50, 1050);
+    pointer('pointermove', 90, 1050);
+    pointer('pointermove', 90, 1020);
+    expect(events.stroke.mock.calls).toEqual([[40, 90, 1050], [30, 90, 1020]]);
+    pointer('pointermove', 90, 400);
+    expect(events.look, 'not even when it slips off').not.toHaveBeenCalled();
+  });
+
+  test('that only presses is a touch, as before', () => {
+    const { events, pointer } = setting();
+    pointer('pointerdown', 50, 1050);
+    pointer('pointerup', 50, 1050);
+    expect(events.tap).toHaveBeenCalledWith(50, 1050);
+    expect(events.stroke).not.toHaveBeenCalled();
+  });
+
+  test('begins beside it and looks around, wherever it goes then', () => {
+    const { events, pointer } = setting();
+    pointer('pointerdown', 50, 300);
+    pointer('pointermove', 50, 1050);
+    expect(events.look).toHaveBeenCalledOnce();
+    expect(events.stroke).not.toHaveBeenCalled();
   });
 });

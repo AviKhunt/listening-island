@@ -24,6 +24,11 @@ canvas.over-memory {
   cursor: pointer;
 }
 
+/* An open hand, because it likes to be stroked. */
+canvas.over-head {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24'%3E%3Cpath d='M7 12V6.2a1.3 1.3 0 0 1 2.6 0V11V4.3a1.3 1.3 0 0 1 2.6 0V11V5a1.3 1.3 0 0 1 2.6 0v6.6V7.4a1.3 1.3 0 0 1 2.6 0V14c0 4-2.3 6.6-5.8 6.6-2.9 0-4.2-1.3-5.6-3.9L3.9 13.3a1.3 1.3 0 0 1 2.2-1.3z' fill='%23eef4ea' stroke='%230f221f' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") 14 14, pointer;
+}
+
 /* Places where the keyboard waits after the button that was pressed has gone. */
 .hints:focus-visible,
 .memories:focus-visible,
@@ -231,12 +236,29 @@ canvas.over-memory {
   opacity: 0;
 }
 
+.tries {
+  display: flex;
+  align-items: start;
+  min-height: 2.75rem;
+  gap: 0.5rem 0.9rem;
+  margin-bottom: 0.9rem;
+}
+
+.games,
 .hints {
   display: flex;
   flex-wrap: wrap;
-  min-height: 2.75rem;
   gap: 0.5rem 0.35rem;
-  margin-bottom: 0.9rem;
+}
+
+.games {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.hints {
+  flex: 1;
+  min-width: 0;
 }
 
 .talk-form {
@@ -520,10 +542,54 @@ canvas.over-memory {
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 
-.transcript summary {
-  width: fit-content;
-  padding: 0.7rem 0;
+.folds {
+  margin-top: 2.4rem;
+}
+
+.fold {
+  border-top: 1px solid rgb(238 244 234 / 0.22);
+}
+
+.fold summary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.4rem;
   cursor: pointer;
+  list-style: none;
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Points down, and up once it is open. */
+.fold summary::after {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: 0 0.5rem 0.3rem 1rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.fold[open] summary::after {
+  margin-bottom: -0.3rem;
+  rotate: 225deg;
+}
+
+.fold summary:hover {
+  color: var(--lantern);
+}
+
+.panel .fold h2 {
+  margin: 0;
+}
+
+.fold-inside {
+  padding: 0.2rem 0 1.6rem;
 }
 
 /* Words fade out at the edge where there is more to read. The room above the first line and below the last one keeps both clear of that. */
@@ -531,7 +597,6 @@ canvas.over-memory {
   --fade: 1.6rem;
 
   max-height: 24rem;
-  margin-top: -0.7rem;
   padding: var(--fade) 0.9rem calc(var(--fade) - 1rem) 0;
   mask: linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
   overflow-y: auto;
@@ -611,7 +676,12 @@ canvas.over-memory {
   }
 
   .hints {
+    flex: none;
     flex-wrap: nowrap;
+  }
+
+  .tries {
+    gap: 0.35rem;
     margin-inline: calc(var(--edge) * -1);
     padding-inline: var(--edge);
     overflow-x: auto;

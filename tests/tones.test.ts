@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bubble, chirp, cricket, pluck, WHALE_RATE, whaleSong } from '../src/audio/tones';
+import { bubble, chirp, cricket, pluck, purr, WHALE_RATE, whaleSong } from '../src/audio/tones';
 
 const RATE = 24000;
 const peakOf = (sound: Float32Array): number => sound.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
@@ -21,6 +21,16 @@ describe('sounds drawn by hand', () => {
     expect(peakOf(sound)).toBeLessThanOrEqual(1);
     expect(Math.abs(sound[0])).toBeLessThan(0.02);
     expect(Math.abs(sound[sound.length - 1])).toBeLessThan(0.02);
+  });
+
+  test('a purr is low, and nobody hears where it begins again', () => {
+    const sound = purr(RATE);
+    expect(peakOf(sound)).toBeGreaterThan(0.3);
+    expect(peakOf(sound)).toBeLessThanOrEqual(1);
+    expect(crossingsPerSecond(sound, RATE)).toBeLessThan(220);
+    const steps = sound.slice(1).map((v, i) => Math.abs(v - sound[i]));
+    const seam = Math.abs(sound[0] - sound[sound.length - 1]);
+    expect(seam).toBeLessThanOrEqual(Math.max(...steps));
   });
 
   test('no two whale songs are the same, and the same seed sings the same one', () => {

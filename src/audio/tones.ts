@@ -114,3 +114,19 @@ export function whaleSong(seed: number): Float32Array {
   }
   return out;
 }
+
+const PURR_SECONDS = 4;
+/** Flutters in a second. Everything in it fits a whole number of times into the loop. */
+const FLUTTERS = 21;
+const PURR_VOICES: readonly (readonly [hz: number, level: number])[] = [[63, 1], [84, 0.8], [126, 0.5], [168, 0.34], [231, 0.16]];
+
+/** What a turtle the size of an island does when it is stroked. Breathes in and out once, and then begins again. */
+export function purr(rate: number): Float32Array {
+  return Float32Array.from({ length: PURR_SECONDS * rate }, (_, i) => {
+    const t = i / rate;
+    const breath = 0.72 + 0.28 * Math.sin((TAU * t) / PURR_SECONDS);
+    const flutter = (0.5 + 0.5 * Math.sin(TAU * FLUTTERS * t)) ** 1.6;
+    const body = PURR_VOICES.reduce((sum, [hz, level]) => sum + Math.sin(TAU * hz * t + hz) * level, 0);
+    return body * (0.25 + 0.75 * flutter) * breath * 0.34;
+  });
+}

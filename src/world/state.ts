@@ -1,3 +1,5 @@
+import type { Drawing } from './drawing';
+
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export const WEATHERS = ['clear', 'cloudy', 'mist', 'rain', 'storm', 'snow'] as const;
 export const WONDERS = ['aurora', 'whale', 'fireflies', 'butterflies', 'lanterns', 'meteors', 'rainbow', 'fireworks'] as const;
@@ -21,6 +23,7 @@ export type Wish =
   | { readonly kind: 'season'; readonly season: Season }
   | { readonly kind: 'summon'; readonly wonder: Wonder; readonly on: boolean }
   | { readonly kind: 'write'; readonly text: string }
+  | { readonly kind: 'draw'; readonly drawing: Drawing }
   | { readonly kind: 'grow' }
   | { readonly kind: 'sing' }
   | { readonly kind: 'view'; readonly view: View }
@@ -34,6 +37,8 @@ export interface World {
   readonly weather: Weather;
   readonly wonders: Readonly<Record<Wonder, boolean>>;
   readonly starText: string | null;
+  /** What the visitor drew for the stars. They either write or draw. */
+  readonly starDrawing: Drawing | null;
   readonly saplings: number;
   readonly view: View;
   readonly realm: Realm;
@@ -53,6 +58,7 @@ export const initialWorld: World = {
   weather: 'clear',
   wonders: NO_WONDERS,
   starText: null,
+  starDrawing: null,
   saplings: 0,
   view: 'stand',
   realm: 'sky',
@@ -74,6 +80,8 @@ export const isNight = (hour: number): boolean => hour >= 20 || hour < 5;
 const home = (w: World): World => (w.realm === 'sky' ? w : { ...w, realm: 'sky' });
 const darken = (w: World): World => (isNight(w.hour) || w.realm !== 'sky' ? w : { ...w, hour: NIGHTFALL });
 const openSky = (w: World): World => (w.weather === 'clear' ? w : { ...w, weather: 'clear' });
+/** A sky in which everybody can see what the stars do. */
+const forStars = (w: World): World => openSky(darken(w.realm === 'space' ? w : home(w)));
 
 function setWeather(w: World, weather: Weather): World {
   if (weather === 'snow') return { ...w, weather, season: 'winter' };
@@ -102,9 +110,10 @@ export function apply(w: World, wish: Wish): World {
       return summon(w, wish.wonder, wish.on);
     case 'write': {
       const text = wish.text.replace(/\s+/g, ' ').trim().slice(0, MAX_STAR_TEXT);
-      const dark = w.realm === 'space' ? w : home(w);
-      return text ? { ...openSky(darken(dark)), starText: text } : { ...w, starText: null };
+      return text ? { ...forStars(w), starText: text, starDrawing: null } : { ...w, starText: null, starDrawing: null };
     }
+    case 'draw':
+      return { ...forStars(w), starText: null, starDrawing: wish.drawing };
     case 'grow':
       return { ...w, saplings: Math.min(MAX_SAPLINGS, w.saplings + 1) };
     case 'sing':
@@ -114,9 +123,9 @@ export function apply(w: World, wish: Wish): World {
     case 'visit':
       return { ...w, view: 'stand' };
     case 'travel':
-      return { ...w, realm: wish.realm, weather: 'clear', wonders: NO_WONDERS, starText: wish.realm === 'space' ? w.starText : null };
+      return { ...w, realm: wish.realm, weather: 'clear', wonders: NO_WONDERS, starText: wish.realm === 'space' ? w.starText : null, starDrawing: wish.realm === 'space' ? w.starDrawing : null };
     case 'calm':
-      return { ...home(w), weather: 'clear', wonders: NO_WONDERS, starText: null };
+      return { ...home(w), weather: 'clear', wonders: NO_WONDERS, starText: null, starDrawing: null };
   }
 }
 
@@ -165,7 +174,7 @@ const treesOf = (saplings: number): readonly string[] => (saplings === 0 ? [] : 
 
 export function describeWorld(w: World): string {
   const wonders = WONDERS.filter((name) => w.wonders[name]).map((name) => WONDER_WORDS[name]);
-  const written = w.starText ? [`the stars spell "${w.starText}"`] : [];
+  const written = w.starText ? [`the stars spell "${w.starText}"`] : w.starDrawing ? ['a drawing made of stars'] : [];
   const setting = w.realm === 'sky' ? [`${hourName(w.hour)} in ${w.season}`, WEATHER_WORDS[w.weather]] : [REALM_WORDS[w.realm]];
   return [...setting, ...wonders, ...treesOf(w.saplings), ...written].join(', ');
 }

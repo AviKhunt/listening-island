@@ -1,3 +1,4 @@
+import type { Game } from '../play/asking';
 import { h, holdsFocus, icon, rest } from './dom';
 import type { Herald } from './herald';
 
@@ -6,10 +7,14 @@ export type EarState = 'off' | 'learning' | 'listening' | 'hearing' | 'covered';
 export interface TalkEvents {
   send(text: string): void;
   toggleMicrophone(): void;
+  play(game: Game): void;
 }
 
 /** Letters that fit into a remark, and into an answer that somebody practices. */
 const [LONGEST, LONGEST_ANSWER] = [300, 2000];
+
+/** Suggestions that fit beside the two games. More would only be more to read. */
+const BESIDE_GAMES = 2;
 
 const PLACEHOLDERS: Readonly<Record<EarState, string>> = {
   off: 'Say something', learning: 'Learning to hear', listening: 'Listening. Speak, or type here', hearing: 'I can hear you', covered: 'Say something',
@@ -20,6 +25,7 @@ export class TalkBar {
   readonly element: HTMLElement;
   private readonly field: HTMLInputElement;
   private readonly ear: HTMLButtonElement;
+  private readonly games: HTMLElement;
   private readonly hints: HTMLElement;
   private state: EarState = 'off';
 
@@ -27,8 +33,9 @@ export class TalkBar {
     this.field = h('input', { type: 'text', name: 'words', dir: 'auto', maxLength: LONGEST, autocomplete: 'off', placeholder: PLACEHOLDERS.off, enterKeyHint: 'send', onkeydown: (e) => this.leaveField(e), attrs: { 'aria-label': 'Say something to the turtle' } });
     this.ear = h('button', { class: 'ear', type: 'button', onclick: () => events.toggleMicrophone(), attrs: { 'aria-label': 'Microphone', 'aria-pressed': 'false' } }, icon('silent'));
     this.hints = h('div', { class: 'hints', attrs: { role: 'group', 'aria-label': 'Things to try' } });
+    this.games = h('div', { class: 'games', hidden: true, attrs: { role: 'group', 'aria-label': 'Draw or take a picture' } }, this.game('draw', 'Draw'), this.game('picture', 'Picture'));
     const form = h('form', { class: 'talk-form', onsubmit: (e: Event) => this.submit(e) }, this.ear, this.field, h('button', { class: 'send', type: 'submit', attrs: { 'aria-label': 'Send' } }, icon('send')));
-    this.element = h('div', { class: 'talk' }, this.hints, form);
+    this.element = h('div', { class: 'talk' }, h('div', { class: 'tries' }, this.games, this.hints), form);
   }
 
   /** Somebody is in the middle of writing. */
@@ -51,9 +58,15 @@ export class TalkBar {
     this.field.maxLength = on ? LONGEST_ANSWER : LONGEST;
   }
 
-  setHints(hints: readonly string[]): void {
-    const inUse = holdsFocus(this.hints);
-    this.hints.replaceChildren(...hints.map((text) => h('button', { class: 'hint', type: 'button', onclick: () => this.events.send(text) }, h('span', {}, text))));
+  private game(game: Game, label: string): HTMLButtonElement {
+    return h('button', { class: 'hint game', type: 'button', onclick: () => this.events.play(game) }, h('span', {}, icon(game === 'draw' ? 'draw' : 'picture'), label));
+  }
+
+  /** `leisure` is for when nobody has asked anything, and there is time to play. */
+  setHints(hints: readonly string[], leisure = false): void {
+    const inUse = holdsFocus(this.hints) || (!leisure && holdsFocus(this.games));
+    this.games.hidden = !leisure;
+    this.hints.replaceChildren(...hints.slice(0, leisure ? BESIDE_GAMES : undefined).map((text) => h('button', { class: 'hint', type: 'button', onclick: () => this.events.send(text) }, h('span', {}, text))));
     // Not on the field, where the keys that move you would only write letters.
     if (inUse) rest(this.hints);
   }

@@ -74,3 +74,21 @@ describe('suggesting downloads', () => {
     expect(says()).toContain('42 MB');
   });
 });
+
+describe('the first visit', () => {
+  test('begins with one short tip, and it is not repeated', () => {
+    const { offers, notice } = setUp();
+    offers.introduce();
+    expect(notice.element.textContent).toContain('likes to be stroked');
+    notice.show('Something else.');
+    offers.introduce();
+    expect(notice.element.textContent).toBe('Something else.');
+  });
+
+  test('has no tip while something more important is waiting', () => {
+    const { offers, notice } = setUp();
+    notice.help();
+    offers.introduce();
+    expect(notice.element.textContent).toContain('988');
+  });
+});

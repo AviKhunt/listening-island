@@ -26,13 +26,12 @@ const BELOW_EYES = new Vector3(0, -3.5, 0);
 export class Guide {
   constructor(private readonly stage: Stage, private readonly walker: Walker, private readonly views: Views, private readonly timeline: Timeline) {}
 
-  /** To the part of the sky where the stars are gathering. */
-  lookUp(): void {
+  /** To the part of the sky where the stars are gathering, or as far up as somebody asks for. */
+  lookUp(seconds = LOOK_UP_SECONDS, high = ELEVATION - 0.1): void {
     const { eye } = this.walker;
-    const high = ELEVATION - 0.1;
     const at = new Vector3(eye.x, eye.y + Math.sin(high) * STARS_AWAY, eye.z - Math.cos(high) * STARS_AWAY);
-    this.stage.creature?.lookAt(at, LOOK_UP_SECONDS * 0.8);
-    if (!this.views.flying) this.walker.glance(at, LOOK_UP_SECONDS);
+    this.stage.creature?.lookAt(at, Math.min(seconds, LOOK_UP_SECONDS) * 0.8);
+    if (!this.views.flying) this.walker.glance(at, seconds);
   }
 
   /** She breaks the clouds to one side a few seconds after she is called. */

@@ -481,6 +481,15 @@ html {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     align-items: center;
   }
+
+  /* Two of these follow each other, and the second one is the other way round. */
+  .playing {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .playing .words {
+    order: 1;
+  }
 }
 
 /* What it knows about you. The picture has the shape of the plates that stand for memories in the game. */

@@ -22,6 +22,12 @@ export const holdsFocus = (place: Element): boolean => place.matches(':focus-vis
 /** Whether the keyboard has nowhere to go, as when the button that was pressed is no longer there. */
 export const nothingFocused = (): boolean => document.activeElement === null || document.activeElement === document.body;
 
+/** Takes the keyboard out of a place that is about to go. Browsers only do that a moment later, when somebody else may have asked already. */
+export function release(place: Element): void {
+  const { activeElement } = document;
+  if (activeElement instanceof HTMLElement && place.contains(activeElement)) activeElement.blur();
+}
+
 /** Lets the keyboard wait somewhere that is not a control, so that the next press of Tab goes on from there. */
 export function rest(place: HTMLElement): void {
   place.tabIndex = -1;
@@ -36,6 +42,8 @@ const ICONS = {
   send: 'M5 12h13M13 6l6 6-6 6',
   menu: 'M12 3l7 4v6l-7 8-7-8V7l7-4ZM12 3v6M12 9l7 4M12 9l-7 4M12 9v12',
   close: 'M6 6l12 12M18 6L6 18',
+  draw: 'M4 20l1.2-4.4L16.4 4.4a2 2 0 0 1 2.8 2.8L8 18.4L4 20ZM14.5 6.3l3 3',
+  picture: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4V8ZM12 16.5a3.4 3.4 0 1 0 0-6.8a3.4 3.4 0 0 0 0 6.8Z',
   left: 'M14.5 5.5L8 12l6.5 6.5',
   right: 'M9.5 5.5L16 12l-6.5 6.5',
   up: 'M5.5 14.5L12 8l6.5 6.5',

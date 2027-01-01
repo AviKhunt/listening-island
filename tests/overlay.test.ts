@@ -151,7 +151,7 @@ describe('notices', () => {
 
 describe('the bar for talking', () => {
   const bar = () => {
-    const events = { send: vi.fn(), toggleMicrophone: vi.fn() };
+    const events = { send: vi.fn(), toggleMicrophone: vi.fn(), play: vi.fn() };
     const herald = new Herald();
     const talk = new TalkBar(events, herald);
     document.body.replaceChildren(talk.element);
@@ -179,6 +179,21 @@ describe('the bar for talking', () => {
     talk.setHints(['Call the whale', 'Sing to me']);
     button(talk.element, 'Sing to me').click();
     expect(events.send).toHaveBeenCalledWith('Sing to me');
+  });
+
+  test('drawing and pictures have buttons of their own, which are only there when somebody has time for them', () => {
+    const { talk, events } = bar();
+    const games = talk.element.querySelector<HTMLElement>('[aria-label="Draw or take a picture"]')!;
+    expect(games.hidden).toBe(true);
+    talk.setHints(['Call the whale', 'Sing to me', 'Make it snow'], true);
+    expect(games.hidden).toBe(false);
+    expect(talk.element.querySelectorAll('.hints button'), 'not too much at once').toHaveLength(2);
+    button(games, 'Draw').click();
+    button(games, 'Picture').click();
+    expect(events.play.mock.calls).toEqual([['draw'], ['picture']]);
+    expect(events.send, 'nobody has said anything').not.toHaveBeenCalled();
+    talk.setHints(['I would rather not say']);
+    expect(games.hidden).toBe(true);
   });
 
   test('someone at the keyboard keeps their place when the suggestion they chose goes away', () => {
@@ -338,12 +353,24 @@ describe('memories and settings', () => {
   const overlay = () => {
     const panel = { forget: vi.fn(), forgetEverything: vi.fn(), forgetTalk: vi.fn(), fetch: vi.fn(), flip: vi.fn(), tune: vi.fn(), enterVr: vi.fn() };
     const turn = vi.fn();
-    const events: OverlayEvents = { title: { speak: vi.fn(), type: vi.fn(), enterVr: vi.fn() }, talk: { send: vi.fn(), toggleMicrophone: vi.fn() }, panel, turn };
+    const events: OverlayEvents = { title: { speak: vi.fn(), type: vi.fn(), enterVr: vi.fn() }, talk: { send: vi.fn(), toggleMicrophone: vi.fn(), play: vi.fn() }, panel, turn };
     const whole = new Overlay(events, { name: null, megabytes: 133 }, { sound: true, voice: 1, music: 0.4, world: 1, captions: true, stillness: false, buttons: false, letters: true });
     document.body.replaceChildren(whole.element);
     return { panel, whole, turn, root: whole.panel.element };
   };
   const ability = (over: Partial<AbilityView>): AbilityView => ({ name: 'voice', title: 'Speak in words', detail: '42 MB.', state: 'off', progress: 0, blocked: null, ...over });
+
+  test('shows what most people look for, and folds the rest away under a name', () => {
+    const { root } = overlay();
+    const nameOf = (input: HTMLInputElement): string => input.closest('label')!.textContent!.trim();
+    const inputs = [...root.querySelectorAll('input')];
+    const [folded, inSight] = [inputs.filter((input) => input.closest('details')), inputs.filter((input) => !input.closest('details'))];
+    expect(inSight.map(nameOf)).toEqual(['Sound', 'Captions']);
+    expect(folded.map(nameOf)).toContain('Less camera movement');
+    const folds = [...root.querySelectorAll('details')];
+    expect(folds.map((fold) => fold.querySelector('summary')!.textContent)).toEqual(['What you talked about', 'Volume', 'Moving and looking around', 'Downloads', 'About']);
+    expect(folds.some(({ open }) => open)).toBe(false);
+  });
 
   test('says how to begin when nothing is remembered', () => {
     const { whole, root } = overlay();

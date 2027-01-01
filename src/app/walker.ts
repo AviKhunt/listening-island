@@ -108,9 +108,14 @@ export class Walker {
     this.attention = { at: at.clone(), left: seconds, back: null };
   }
 
-  /** Looks at something for a while, then back at whatever was in view before. */
+  /** Looks at something for a while, then back at whatever was in view before the first of several glances. */
   glance(at: Vector3, seconds: number): void {
-    this.attention = { at: at.clone(), left: seconds, back: this.eye.clone().addScaledVector(this.ahead(), FAR_AHEAD) };
+    this.attention = { at: at.clone(), left: seconds, back: this.attention?.back ?? this.eye.clone().addScaledVector(this.ahead(), FAR_AHEAD) };
+  }
+
+  /** Has seen enough, however long the glance was meant to last. */
+  lookBack(): void {
+    if (this.attention?.back) this.attention = { ...this.attention, left: 0 };
   }
 
   ahead(): Vector3 {

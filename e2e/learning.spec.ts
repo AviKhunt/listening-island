@@ -6,6 +6,7 @@ const MODEL_LIBRARY = /^https:\/\/(?:[\w-]+\.)*(?:huggingface\.co|hf\.co)$/;
 test('learns something new, from the one place it is allowed to ask', async ({ island, page, baseURL }) => {
   await page.goto(ISLAND);
   await page.getByRole('button', { name: 'Memories and settings' }).click();
+  await island.unfold('Downloads');
   // The language model names it too, because the two belong together.
   const meaning = island.memories.getByRole('listitem').filter({ has: page.getByText('Catch your meaning', { exact: true }) });
   await meaning.getByRole('button', { name: /^Download/ }).click();
@@ -27,6 +28,7 @@ test('what is downloaded on the front page is known to the turtle behind it, and
   await onThePage.getByRole('button', { name: /^Download/ }).click();
   await expect(onThePage).toContainText('Ready');
   await page.getByRole('button', { name: 'Memories and settings' }).click();
+  await island.unfold('Downloads');
   await expect(island.memories.getByRole('listitem').filter(named)).toContainText('Ready');
 });
 
@@ -35,6 +37,7 @@ test('never downloads again by itself what the browser has thrown away', async (
   await page.goto(ISLAND);
   await expect(page.getByText('Speaking downloads about 133 MB')).toBeVisible();
   await page.getByRole('button', { name: 'Memories and settings' }).click();
+  await island.unfold('Downloads');
   await expect(island.memories.getByRole('button', { name: 'Download: Catch your meaning' })).toBeVisible();
   expect([...island.asked].filter((address) => new URL(address).origin !== baseURL)).toEqual([]);
 });

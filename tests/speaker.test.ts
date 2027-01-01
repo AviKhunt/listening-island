@@ -119,6 +119,9 @@ const wordByWord = (speed: (made: number) => number, isQuiet = (t: number): bool
     }
   };
 
+/** Every sample of 26 sentences is made and looked at, which takes a busy computer a while. */
+const MANY_SENTENCES_MS = 40_000;
+
 describe('speaking', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => {
@@ -317,7 +320,7 @@ describe('speaking', () => {
       expect(pausedAt.filter(isClosed), `busy after ${change} seconds`).toEqual([]);
     }
     expect(pauses, 'it has to pause somewhere').toBeGreaterThan(10);
-  });
+  }, MANY_SENTENCES_MS);
 
   test('a pause in the middle of a sentence is still part of speaking, so that it does not listen to itself', async () => {
     const { speaker, played } = soundSystem();

@@ -349,8 +349,8 @@
   min-height: 1.5em;
 }
 
-/* While somebody practices, they are alone with the turtle. */
-.is-practicing :is(main, .foot, .top, .switches, .go-on) {
+/* While somebody practices or draws, they are alone with the turtle. */
+.is-living.is-busy :is(main, .foot, .top, .switches, .go-on) {
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.7s ease, visibility 0s 0.7s;
@@ -380,7 +380,7 @@
   text-shadow: none;
 }
 
-.is-living .front .hints {
+.is-living .front .tries {
   margin-bottom: 0.5rem;
 }
 
@@ -418,7 +418,7 @@
     visibility: hidden;
   }
 
-  .is-living .is-over-text .hints {
+  .is-living .is-over-text .tries {
     display: none;
   }
 
@@ -494,10 +494,13 @@
     padding-block: 0.5rem 0.4rem;
   }
 
-  .is-living .front .hints {
-    flex-wrap: nowrap;
+  .is-living .front .tries {
     overflow: hidden;
     margin-bottom: 0.1rem;
+  }
+
+  .is-living .front .hints {
+    flex-wrap: nowrap;
   }
 
   .is-living .front .hint {

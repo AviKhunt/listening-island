@@ -4,6 +4,7 @@ import type { Message } from '../mind/persona';
 import type { Fetchable } from '../shared/models';
 import { h, holdsFocus, icon, rest } from './dom';
 import { Downloads, type AbilityView } from './downloads';
+import { fold } from './fold';
 import { Chronicle } from './herald';
 import { sureButton } from './sure';
 import { Transcript } from './transcript';
@@ -12,7 +13,7 @@ const SWITCHES = { sound: 'Sound', captions: 'Captions', stillness: 'Less camera
 export type SwitchName = keyof typeof SWITCHES;
 /** Everything a visitor can set. */
 export type Settings = Readonly<Record<SwitchName, boolean>> & Volumes;
-const BEHAVIOUR: readonly SwitchName[] = ['captions', 'stillness', 'buttons', 'letters'];
+const MOVING: readonly SwitchName[] = ['stillness', 'buttons', 'letters'];
 const VOLUMES: readonly (readonly [VolumeName, string])[] = [['voice', 'Its voice'], ['music', 'Music'], ['world', 'Wind and weather']];
 
 export interface PanelEvents {
@@ -45,7 +46,7 @@ export class Panel {
   private readonly headset: HTMLElement;
 
   constructor(private readonly events: PanelEvents, settings: Settings) {
-    this.opener = h('button', { class: 'opener', type: 'button', onclick: () => this.open(), attrs: { 'aria-label': 'Memories and settings', 'aria-haspopup': 'dialog' } }, icon('menu'));
+    this.opener = h('button', { class: 'opener', type: 'button', onclick: () => this.open(), title: 'Memories and settings', attrs: { 'aria-label': 'Memories and settings', 'aria-haspopup': 'dialog' } }, icon('menu'));
     const close = h('button', { class: 'opener', type: 'button', onclick: () => this.dialog.close(), attrs: { 'aria-label': 'Close' } }, icon('close'));
     this.transcript = new Transcript({ forget: () => events.forgetTalk(), tell: (text) => this.news.tell(text) });
     this.downloads = new Downloads({ fetch: (name) => events.fetch(name), tell: (text) => this.news.tell(text) });
@@ -54,17 +55,19 @@ export class Panel {
       h('div', { class: 'panel-inner' },
         close,
         h('h2', {}, 'What it remembers'), this.memories,
-        h('h2', {}, 'What you talked about'), this.transcript.element,
-        h('h2', {}, 'What it can do'), this.downloads.element,
-        h('h2', {}, 'How it sounds'), this.switch('sound', settings.sound), ...VOLUMES.map(([name, label]) => this.slider(name, label, settings[name])),
-        h('h2', {}, 'How it behaves'), ...BEHAVIOUR.map((name) => this.switch(name, settings[name])),
+        h('h2', {}, 'Sound and captions'), this.switch('sound', settings.sound), this.switch('captions', settings.captions),
         this.headset,
-        h('h2', {}, 'Getting about'),
-        h('p', {}, 'Drag to look around. Press the ground to walk there, a flower to hear what it remembers, or the turtle to say hello.'),
-        h('p', {}, 'With a keyboard, W, A, S and D or the arrow keys walk, and Shift hurries. Q and E turn, R and F look up and down. Escape leaves the text field.'),
-        h('h2', {}, 'About'),
-        h('p', {}, 'Made by Avi Khunt. The island, Mossback the turtle, the weather, the music and the voice are all made by code while you watch. There is no server: whatever you say stays in this browser.'),
-        h('p', {}, beside('../', 'The website of Listening Island'), ' ', beside('../privacy/', 'Privacy policy')),
+        h('div', { class: 'folds' },
+          this.transcript.element,
+          fold('Volume', ...VOLUMES.map(([name, label]) => this.slider(name, label, settings[name]))),
+          fold('Moving and looking around',
+            h('p', {}, 'Drag to look around. Press the ground to walk there, or a flower to hear what it remembers. The turtle likes to be stroked.'),
+            ...MOVING.map((name) => this.switch(name, settings[name])),
+            h('p', {}, 'With a keyboard, W, A, S and D or the arrow keys walk, and Shift hurries. Q and E turn, R and F look up and down. Escape leaves the text field.')),
+          fold('Downloads', this.downloads.element),
+          fold('About',
+            h('p', {}, 'Made by Avi Khunt. The island, Mossback the turtle, the weather, the music and the voice are all made by code while you watch. There is no server: whatever you say stays in this browser.'),
+            h('p', {}, beside('../', 'The website of Listening Island'), ' ', beside('../privacy/', 'Privacy policy')))),
         this.news.element,
       ),
     );

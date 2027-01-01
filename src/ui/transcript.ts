@@ -1,5 +1,6 @@
 import type { Message } from '../mind/persona';
 import { h, holdsFocus, rest } from './dom';
+import { fold } from './fold';
 import { sureButton } from './sure';
 
 export interface TranscriptEvents {
@@ -9,25 +10,24 @@ export interface TranscriptEvents {
 
 /** What was said, to read again. */
 export class Transcript {
-  readonly element: HTMLElement;
+  readonly element: HTMLDetailsElement;
   /** Scrolls on its own, so the keyboard has to be able to get in. */
   private readonly lines = h('ol', { class: 'lines', tabIndex: 0, attrs: { 'aria-label': 'What was said, oldest first' } });
-  private readonly reader = h('details', {}, h('summary', {}, 'Read it again'), this.lines);
   private readonly nothing = h('p', {}, 'Nothing has been said yet.');
   private readonly something: HTMLElement;
 
   constructor({ forget, tell }: TranscriptEvents) {
-    this.reader.addEventListener('toggle', () => this.toEnd());
     this.something = h('div', { class: 'transcript', hidden: true },
       h('p', {}, 'It stays in this browser. The turtle tries not to keep what you say about pain, loss or danger.'),
-      this.reader,
+      this.lines,
       sureButton('small', 'Forget this conversation', forget, tell),
     );
-    this.element = h('div', { attrs: { role: 'group', 'aria-label': 'What you talked about' } }, this.nothing, this.something);
+    this.element = fold('What you talked about', this.nothing, this.something);
+    this.element.addEventListener('toggle', () => this.toEnd());
   }
 
   show(history: readonly Message[]): void {
-    const inUse = holdsFocus(this.element);
+    const inUse = holdsFocus(this.something);
     this.lines.replaceChildren(...history.map(({ role, content }) => this.line(role === 'user', content)));
     this.nothing.hidden = history.length > 0;
     this.something.hidden = history.length === 0;

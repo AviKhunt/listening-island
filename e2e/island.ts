@@ -33,6 +33,11 @@ export class Island {
     return this.page.getByRole('dialog', { name: 'Memories and settings' });
   }
 
+  /** What is only needed now and then is folded away in there, under a name. */
+  async unfold(name: string): Promise<void> {
+    await this.memories.getByRole('heading', { name, exact: true }).click();
+  }
+
   async tell(text: string): Promise<void> {
     await this.page.getByRole('textbox', { name: 'Say something to the turtle' }).fill(text);
     await this.page.getByRole('button', { name: 'Send' }).click();

@@ -363,7 +363,8 @@ export class Stage {
     this.sky.rainbow.value = wonders.rainbow * (1 - night);
     // By day nobody would see them move.
     const visible = night > DARK_ENOUGH || space > 0.5;
-    if ((visible || !world.starText) && this.stars.write(world.starText)) this.events.written();
+    const starry = world.starDrawing ?? world.starText;
+    if ((visible || !starry) && this.stars.write(starry)) this.events.written();
     this.stars.update(dt);
   }
 }

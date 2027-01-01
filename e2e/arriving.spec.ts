@@ -8,7 +8,8 @@ test('the title and the settings can be used by everyone', async ({ island, page
 
   await page.getByRole('button', { name: 'Memories and settings' }).press('Enter');
   await expect(island.memories).toBeVisible();
-  expect((await new AxeBuilder({ page }).include('dialog').analyze()).violations).toEqual([]);
+  for (const name of ['What you talked about', 'Volume', 'Moving and looking around', 'Downloads', 'About']) await island.unfold(name);
+  expect((await new AxeBuilder({ page }).include('.panel').analyze()).violations).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Memories and settings' })).toBeFocused();
 });

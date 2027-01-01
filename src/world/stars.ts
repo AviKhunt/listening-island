@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, ShaderMateri
 import type { Env } from '../render/env';
 import { ENV_UNIFORMS, NOISE } from '../render/glsl';
 import { clamp, damp, lerp, seeded, smoothstep, TAU } from '../shared/math';
+import { starsAlong, type Direction, type Drawing } from './drawing';
 import { layoutStars, scatterInk, WIDEST, type Ink } from './starwriting';
 
 const SCATTERED = 3600;
@@ -84,8 +85,6 @@ function inkOf(text: string): Ink {
   return { width, height, inked: (x, y) => data[(y * width + x) * 4 + 3] > 130 };
 }
 
-type Direction = [number, number, number];
-
 /** Anywhere on the dome, most of them where people look. */
 function scattered(high: boolean, rand: () => number): Direction {
   const y = lerp(-0.85, 1, high ? lerp(0.45, 1, rand()) : rand());
@@ -111,7 +110,7 @@ export class Stars {
   private readonly past: BufferAttribute;
   /** The widest writing that still fits the screen, in radians. */
   widest = WIDEST;
-  private text: string | null = null;
+  private shown: string | Drawing | null = null;
 
   constructor(env: Env) {
     const rand = seeded(1201);
@@ -144,30 +143,35 @@ export class Stars {
     this.pixel.value = scale;
   }
 
-  /** Sends the stars into new places. Null lets them go home. Returns whether new writing has begun. */
-  write(text: string | null): boolean {
-    if (text === this.text) return false;
-    this.text = text;
+  /** Sends the stars into new places, for words or for a drawing. Null lets them go home. Returns whether something new has begun. */
+  write(what: string | Drawing | null): boolean {
+    if (what === this.shown) return false;
+    this.shown = what;
     (this.past.array as Float32Array).set(this.words.array as Float32Array);
     const target = this.words.array as Float32Array;
     target.fill(0);
-    if (text) {
-      const ink = inkOf(text);
-      const letters = text.replace(/\s/g, '').length;
-      const spots = layoutStars(scatterInk(ink, clamp(letters * PER_LETTER, 160, SCRIBES), 7), ink.width, ink.height, this.widest);
+    const isSomething = what !== null && what.length > 0;
+    if (isSomething) {
+      const spots = typeof what === 'string' ? this.spell(what) : starsAlong(what);
       // Shuffled, so neighbours in a letter come from all over the sky.
-      const rand = seeded(text.length * 31 + 5);
+      const rand = seeded(spots.length * 31 + 5);
       const order = Array.from({ length: SCATTERED }, (_, i) => ({ i, k: rand() })).sort((a, b) => a.k - b.k);
       spots.forEach((d, n) => target.set([...d, 1], order[n].i * 4));
     }
     this.words.needsUpdate = true;
     this.past.needsUpdate = true;
     this.morph.value = 0;
-    return text !== null;
+    return isSomething;
+  }
+
+  private spell(text: string): readonly Direction[] {
+    const ink = inkOf(text);
+    const letters = text.replace(/\s/g, '').length;
+    return layoutStars(scatterInk(ink, clamp(letters * PER_LETTER, 160, SCRIBES), 7), ink.width, ink.height, this.widest);
   }
 
   update(dt: number): void {
     this.morph.value = Math.min(1, this.morph.value + dt / MORPH_SECONDS);
-    this.writing.value = damp(this.writing.value, this.text ? smoothstep(0.2, 0.9, this.morph.value) : 0, 1.4, dt);
+    this.writing.value = damp(this.writing.value, this.shown?.length ? smoothstep(0.2, 0.9, this.morph.value) : 0, 1.4, dt);
   }
 }

@@ -25,6 +25,7 @@ test('a whole visit without a mouse', async ({ island, page }) => {
   await expect(island.picture).toHaveAccessibleName(/the stars spell "Ada".*turtle/);
 
   await menu.press('Enter');
+  await island.memories.locator('summary', { hasText: 'Moving and looking around' }).press('Enter');
   await island.memories.getByRole('switch', { name: 'Buttons for looking around' }).press('Space');
   await keyboard.press('Escape');
   await expect(menu).toBeFocused();
@@ -57,5 +58,6 @@ test('nothing flies past anyone who asked for less movement', async ({ island, p
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await island.wake();
   await page.getByRole('button', { name: 'Memories and settings' }).click();
+  await island.unfold('Moving and looking around');
   await expect(island.memories.getByRole('switch', { name: 'Less camera movement' })).toBeChecked();
 });

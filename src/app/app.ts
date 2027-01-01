@@ -10,8 +10,8 @@ import { surroundings } from '../offline/surroundings';
 import { practiceIn } from '../practice/asking';
 import { Practice, type PracticeView } from '../practice/practice';
 import type { PracticeKind } from '../practice/questions';
+import type { Play } from '../play/play';
 import { carve } from '../sculpt/carve';
-import { h } from '../ui/dom';
 import { SONG } from '../ui/captions';
 import { Overlay } from '../ui/overlay';
 import type { Settings } from '../ui/panel';
@@ -20,7 +20,7 @@ import { Ears, type Span } from '../voice/ears';
 import { whyNoMicrophone } from '../voice/microphone';
 import { Keepsakes } from '../world/keepsakes';
 import { WIDEST } from '../world/starwriting';
-import { apply, applyAll, describeWorld, hush, initialWorld, MAX_SAPLINGS, type Wish, type World } from '../world/state';
+import { initialWorld, type World } from '../world/state';
 import { Headset } from '../xr/headset';
 import { Abilities, FOR_TALKING } from './abilities';
 import { Bookkeeper } from './bookkeeper';
@@ -33,8 +33,10 @@ import { HEAVY_OR_NOT, hintsFor, noteFor } from './hints';
 import { browserShelf } from './keeping';
 import { Loudspeaker } from './loudspeaker';
 import { Offers } from './offers';
+import { watchForOutages } from './outage';
 import { stepsOf } from './pace';
 import { describePicture } from './picture';
+import { playOn } from './playground';
 import type { Quality } from './quality';
 import { defaultSettings, loadSettings, saveSettings } from './settings';
 import { inSight, layOut } from './sight';
@@ -44,16 +46,17 @@ import { Stage } from './stage';
 import { awaken } from './story';
 import { Storeroom } from './storeroom';
 import type { Strain } from './strain';
+import { NO_ANSWER, NO_PICTURE, NO_SOUND, NOT_SAVING, NOT_SCULPTED, ONLY_NOISE, PRESS_AGAIN, RESULTS, SHAKING, UNPLUGGED, YOUR_TURN } from './texts';
 import { Timeline } from './timeline';
 import { Views } from './views';
 import { Walker } from './walker';
-import { HURRY, lightOf, type Website } from './website';
+import { HURRY, lightOf, moveIn, type Website } from './website';
+import { Wishes } from './wishes';
 
 const FADE_SECONDS = 2.6;
 const FIRST_STEP = 1 / 60;
 const IDLE_SECONDS = 50;
 const MOST_REMARKS = 3;
-const STAR_FONT = '700 68px "Alegreya Sans"';
 const PROBLEM_SECONDS = 40;
 const OFFER_AFTER_SECONDS = 9;
 const SOUND_PATIENCE_MS = 1200;
@@ -61,11 +64,6 @@ const PASSAGE_SHAKE = 0.02;
 const PASSAGE_RUMBLE = 0.45;
 /** Standalone headsets draw a little below full sharpness, which nobody notices, to keep up with their screens. */
 const HEADSET_SHARPNESS = { headset: 0.88, simple: 0.7, low: 0.88, medium: 1, high: 1 } as const;
-const SHAKING = 'The island is shaking. Something very large is waking up.';
-const PRESS_AGAIN = 'Everything is ready. Press “Enter in VR” once more to step inside.';
-const UNPLUGGED = 'The microphone was unplugged or switched off. Connect it and try again, or type instead.';
-const NO_SOUND = 'This browser would not open its sound system. You can type instead.';
-const NO_ANSWER = 'The headset did not answer. Check that it is switched on and connected, then press again.';
 
 /** Whether it comes before everything else, also when it was typed in a hurry. */
 const isGrave = (text: string): boolean => needsCare(mend(text));
@@ -99,14 +97,15 @@ export class App {
   private readonly storeroom: Storeroom;
   private readonly conversation: Conversation;
   private readonly practice: Practice;
+  private readonly play: Play;
   private readonly overlay: Overlay;
   private readonly ears: Ears;
   private readonly headset: Headset;
   private readonly guide: Guide;
+  private readonly wishes: Wishes;
   private readonly hands: Hands;
   private readonly offers: Offers;
   private readonly loudspeaker: Loudspeaker;
-  private world: World = initialWorld;
   private settings: Settings;
   private state: 'asleep' | 'waking' | 'awake' = 'asleep';
   private sculpted: Promise<Creature> | null = null;
@@ -130,13 +129,13 @@ export class App {
       changed: (book) => this.showBook(book),
       forgotten: () => {
         this.letGoToo();
-        this.clearStars();
+        this.wishes.clearStars();
       },
-      refused: () => this.overlay.notice.show('This browser is not saving anything, so the turtle will forget you when you leave.'),
+      refused: () => this.overlay.notice.show(NOT_SAVING),
     });
     this.settings = loadSettings(this.shelf, defaultSettings(matchMedia('(prefers-reduced-motion: reduce)').matches));
     this.loudspeaker = new Loudspeaker(this.settings);
-    this.stage = new Stage(this.graphics.renderer, this.graphics.quality, this.world, {
+    this.stage = new Stage(this.graphics.renderer, this.graphics.quality, initialWorld, {
       thunder: (seconds, strength) => this.sound?.ambience.thunder(seconds, strength),
       burst: (at) => this.sound?.ambience.burst(at.distanceTo(this.camera.position)),
       written: () => this.state === 'awake' && this.guide.lookUp(),
@@ -146,6 +145,11 @@ export class App {
     this.guide = new Guide(this.stage, this.walker, this.views, this.timeline);
     this.keepsakes = new Keepsakes(this.stage.env, this.stage.forest.trunks);
     this.stage.scene.add(this.keepsakes.mesh);
+    this.wishes = new Wishes(this.guide, this.keepsakes, {
+      headset: () => this.headset,
+      changed: () => this.refresh(),
+      seen: (now) => this.overlay.herald.tell(`Around you now: ${now}.`),
+    });
     const { camera, views, walker, stage, keepsakes, timeline } = this;
     this.hands = new Hands({ canvas: this.graphics.renderer.domElement, camera, views, walker, stage, keepsakes, timeline }, {
       isAwake: () => this.state === 'awake',
@@ -154,6 +158,7 @@ export class App {
       head: () => void this.conversation.touched(),
       memory: (memory) => void this.conversation.recall(memory),
       splash: () => this.sound?.ambience.step('water'),
+      stroked: (distance, side) => this.play.stroked(distance, side),
     });
     this.abilities = new Abilities(this.shelf, mindBlocked, () => this.showAbilities());
     this.storeroom = new Storeroom(this.abilities, new OfflineCopy(surroundings(website?.top ?? '../')), { putsAway: false, looksOnly: website !== undefined, caches: window.caches, onChange: () => this.showAbilities() });
@@ -166,9 +171,34 @@ export class App {
       settled: () => this.ears.settled(),
       show: (view) => this.showPractice(view),
       counted: (words) => this.overlay.practice.setCount(words),
-      light: (wishes) => this.light(wishes),
+      light: (wishes) => this.wishes.light(wishes),
       chance: Math.random,
     });
+    const { play, elements } = playOn({ graphics: this.graphics, stage, camera, guide: this.guide, walker, views, timeline, hands: this.hands }, {
+      say: (text) => this.conversation.tell(text),
+      hush: () => {
+        this.rest(false);
+        this.practice.leave();
+        this.sound?.speaker.hush();
+      },
+      grant: (wishes) => this.wishes.light(wishes),
+      changed: () => {
+        this.overlay.showTalk(!this.play.active);
+        if (!this.occupied && !this.overlay.notice.helping) this.invite();
+        this.tell();
+      },
+      mayPlay: () => !this.headset.present && !this.overlay.notice.helping,
+      failed: (reason) => {
+        console.error('There is no picture.', reason);
+        this.overlay.notice.show(NO_PICTURE);
+      },
+      overheard: (text) => void mayBeGrave(text, this.abilities.helpers().grasp).then((is) => (is ? this.conversation.hear(text) : undefined)),
+      hasTime: () => this.state === 'awake' && !this.occupied && !this.conversation.talking && !this.conversation.waitingForAnswer && !this.conversation.waitingForName && !this.overlay.notice.helping,
+      sound: () => this.sound,
+      goOn: () => this.overlay.goOn(),
+      world: () => this.world,
+    });
+    this.play = play;
     this.ears = new Ears(this.abilities.hearing, {
       heard: (text, spoken) => this.hear(text, spoken),
       sound: () => this.hearNoise(),
@@ -186,13 +216,14 @@ export class App {
     this.overlay = new Overlay(
       {
         title: { speak: () => void this.chooseToSpeak(), type: () => void this.chooseToType(), enterVr: () => void this.enterVr() },
-        talk: { send: (text) => void this.say(text), toggleMicrophone: () => void this.toggleMicrophone() },
+        talk: { send: (text) => void this.say(text), toggleMicrophone: () => void this.toggleMicrophone(), play: (game) => void this.play.start(game) },
         panel: { forget: (id) => this.forget(id), forgetEverything: () => this.forgetEverything(), forgetTalk: () => this.letGo(), fetch: (name) => void this.storeroom.fetch(name), flip: (name, on) => this.change({ [name]: on }), tune: (name, volume) => this.change({ [name]: volume }), enterVr: () => void this.enterVr() },
         turn: (left, up) => this.hands.turnBy(left, up),
       },
       { name: this.books.book.name, megabytes: this.abilities.megabytesToTalk, practice: practice !== null },
       this.settings,
     );
+    this.overlay.games.append(...elements);
     this.offers = new Offers(this.abilities, this.overlay.notice);
     this.hasHeadset = headset;
     this.toPractice = practice;
@@ -203,8 +234,8 @@ export class App {
     const { graphics, stage, overlay, website } = this;
     const canvas = graphics.renderer.domElement;
     canvas.setAttribute('role', 'img');
-    this.moveIn(canvas);
-    this.watchGraphics(canvas);
+    moveIn(this.root, canvas, overlay, website);
+    watchForOutages(canvas, overlay.notice, { lost: () => graphics.gaveUp(), back: () => this.comeBack() });
     new Controls(canvas, this.hands.controls(), () => this.settings.letters, website !== null);
     addEventListener('resize', () => this.fit());
     visualViewport?.addEventListener('resize', () => this.fit());
@@ -227,7 +258,7 @@ export class App {
     this.sculpted = Promise.all([carve(graphics.quality.detail), prepared]).then(([carvings]) => stage.populate(carvings, () => this.headset.rest()));
     this.sculpted.catch((error: unknown) => {
       console.error('Mossback could not be sculpted.', error);
-      overlay.notice.show('Something went wrong while shaping the island. Reload the page to try again.', PROBLEM_SECONDS);
+      overlay.notice.show(NOT_SCULPTED, PROBLEM_SECONDS);
     });
     // On a website most people only look, and nobody should load a voice for that.
     if (!website) void this.abilities.recall();
@@ -243,20 +274,6 @@ export class App {
     // Not before, because a headset brings a clock of its own, and nothing would be drawn by it yet.
     if (this.hasHeadset) overlay.offerVr();
     if (!website) void this.timeline.tween(FADE_SECONDS, (t) => (stage.pipeline.fade.value = 1 - t));
-  }
-
-  /** On a page of its own it fills the page. Behind a website its words and buttons lie in front of what the page says. */
-  private moveIn(canvas: HTMLCanvasElement): void {
-    const { overlay, website } = this;
-    if (!website) {
-      this.root.replaceChildren(h('main', { class: 'sight' }, canvas, overlay.element));
-      return;
-    }
-    this.root.replaceChildren(h('div', { class: 'sight' }, canvas));
-    website.front.replaceChildren(h('div', { class: 'sight' }, overlay.element));
-    // The page has a title and a greeting already.
-    overlay.title.leave();
-    overlay.title.element.remove();
   }
 
   // What the website may ask for
@@ -287,6 +304,7 @@ export class App {
   /** Holds everything still until something is said. */
   rest(on: boolean): void {
     if (on === this.resting) return;
+    if (on) this.play.leave();
     this.resting = on;
     this.last = performance.now();
     this.graphics.renderer.setAnimationLoop(on ? null : this.frame);
@@ -322,26 +340,23 @@ export class App {
     this.overlay.panel.open();
   }
 
-  private tell(): void {
-    const { state, world, books, practice, settings, resting } = this;
-    this.website?.changed({ state, mood: lightOf(world), name: books.book.name, memories: books.book.memories.length, practicing: practice.active, sound: settings.sound, resting });
+  private get world(): World {
+    return this.wishes.world;
   }
 
-  /** Graphics cards run out of room, reset and get swapped. The island comes back when they do. */
-  private watchGraphics(canvas: HTMLCanvasElement): void {
-    let withdraw = (): void => undefined;
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      this.graphics.gaveUp();
-      canvas.style.visibility = 'hidden';
-      withdraw = this.overlay.notice.offer('The graphics card stopped drawing. The island should come back in a moment. If it does not, reload the page.', { label: 'Reload the page', act: () => location.reload() }, PROBLEM_SECONDS);
-    });
-    canvas.addEventListener('webglcontextrestored', () => {
-      this.graphics.recover(this.stage);
-      if (this.resting) this.redraw();
-      canvas.style.visibility = '';
-      withdraw();
-    });
+  /** Somebody is practicing or drawing, and nothing else should ask for their attention. */
+  private get occupied(): boolean {
+    return this.practice.active || this.play.active;
+  }
+
+  private tell(): void {
+    const { state, world, books, occupied, settings, resting } = this;
+    this.website?.changed({ state, mood: lightOf(world), name: books.book.name, memories: books.book.memories.length, busy: occupied, sound: settings.sound, resting });
+  }
+
+  private comeBack(): void {
+    this.graphics.recover(this.stage);
+    if (this.resting) this.redraw();
   }
 
   // The first few minutes
@@ -382,6 +397,7 @@ export class App {
 
   /** The microphone is asked for first, because nobody can answer a question on a screen they are no longer looking at. */
   private async enterVr(): Promise<void> {
+    this.play.leave();
     const sound = await this.loudspeaker.open();
     if (sound && !this.ears.open) {
       await this.ears.start(sound.context).catch((error: unknown) => console.warn('Going in without a microphone.', error));
@@ -438,7 +454,10 @@ export class App {
     this.suggest([]);
     this.overlay.showTalk(true);
     const kind = this.toPractice ?? this.first.map(practiceIn).find((asked) => asked !== null) ?? null;
-    await (kind && !this.first.some(isGrave) ? this.practice.begin(kind) : this.conversation.greet(this.first));
+    const isUrgent = this.first.some(isGrave);
+    if (kind && !isUrgent) await this.practice.begin(kind);
+    // Whoever wants to play is not asked for their name first.
+    else if (isUrgent || !this.first.some((text) => this.play.hear(text))) await this.conversation.greet(this.first);
   }
 
   // Talking
@@ -455,6 +474,7 @@ export class App {
       if (this.practice.listening) this.stage.creature?.act('nod');
       return;
     }
+    if (this.state === 'awake' && !needsHelp && this.play.hear(text)) return;
     if (spoken) this.overlay.herald.tell(`You said: ${said}`);
     if (this.state !== 'awake') {
       this.first = [...this.first, text];
@@ -475,23 +495,17 @@ export class App {
     overlay.talk.expectAnswers(view !== null && view.state !== 'review');
     this.ears.speech = isListening;
     sound?.room.speaking(isListening);
-    if (isListening) overlay.herald.tell('Your turn. Speak or type your answer, and then choose “I am done”.');
-    if (view?.state === 'review') overlay.herald.tell('The results are in the region called Practice.');
-    this.suggest(view ? practice.choices : hintsFor(this.world, this.tried, Math.random));
+    if (isListening) overlay.herald.tell(YOUR_TURN);
+    if (view?.state === 'review') overlay.herald.tell(RESULTS);
+    if (view) this.suggest(practice.choices);
+    else this.invite();
     this.tell();
-  }
-
-  /** Changes the sky without a word, because somebody is speaking. */
-  private light(wishes: readonly Wish[]): void {
-    if (wishes.length === 0) return;
-    this.world = applyAll(this.world, wishes);
-    this.refresh();
   }
 
   /** A voice, but no way yet to know what it said. */
   private hearNoise(): void {
     if (this.state === 'asleep') void this.wake();
-    else if (this.state === 'awake' && !this.practice.active) this.overlay.notice.show('The turtle heard you, but is still learning to understand speech. Type your answer for now.');
+    else if (this.state === 'awake' && !this.occupied) this.overlay.notice.show(ONLY_NOISE);
   }
 
   private company(): Company {
@@ -500,7 +514,7 @@ export class App {
       world: () => this.world,
       helpers: () => this.abilities.helpers(),
       keep: (book) => this.books.keep(book),
-      grant: (wishes) => void this.grant(wishes),
+      grant: (wishes) => void this.wishes.grant(wishes),
       feel: (feeling) => this.stage.creature?.feel(feeling),
       act: (gesture) => this.stage.creature?.act(gesture),
       say: (sentences) => {
@@ -526,8 +540,9 @@ export class App {
           return;
         }
         const { waitingForName, waitingForAnswer } = this.conversation;
-        this.suggest(waitingForName ? ['I would rather not say'] : waitingForAnswer ? HEAVY_OR_NOT : hintsFor(this.world, this.tried, Math.random));
-        if (!waitingForAnswer) void this.timeline.wait(OFFER_AFTER_SECONDS).then(() => this.conversation.talking || this.practice.active || this.website?.hasRoom() === false || this.offers.make(this.sound !== null));
+        if (waitingForName || waitingForAnswer) this.suggest(waitingForName ? ['I would rather not say'] : HEAVY_OR_NOT);
+        else this.invite();
+        if (!waitingForAnswer) void this.timeline.wait(OFFER_AFTER_SECONDS).then(() => this.conversation.talking || this.occupied || this.website?.hasRoom() === false || this.offers.make(this.sound !== null));
       },
       offerHelp: () => this.offerHelp(),
       puzzled: () => this.offers.puzzled(),
@@ -551,30 +566,11 @@ export class App {
   /** The numbers come before waking up, before any answer, and before whatever was open. Until they are put away, nothing else asks for attention. */
   private offerHelp(): void {
     this.practice.leave();
+    this.play.leave();
     if (this.overlay.panel.isOpen) this.overlay.panel.close();
     this.overlay.notice.help();
-    this.world = hush(this.world);
-    this.refresh();
+    this.wishes.hush();
     this.suggest([]);
-  }
-
-  /** Makes wishes come true. */
-  private async grant(wishes: readonly Wish[]): Promise<void> {
-    const text = wishes.find((w) => w.kind === 'write')?.text;
-    // The stars trace the letters of a font, which has to be here first.
-    if (text) await document.fonts.load(STAR_FONT, text).catch((error: unknown) => console.warn('Writing in a different hand.', error));
-    const trees = Math.min(wishes.filter((w) => w.kind === 'grow').length, MAX_SAPLINGS - this.world.saplings);
-    if (trees > 0) this.guide.plant(trees, this.keepsakes.places);
-    const visit = wishes.find((w) => w.kind === 'visit');
-    if (visit) this.guide.visit(visit.place, this.headset);
-    const trip = wishes.find((w) => w.kind === 'travel');
-    if (trip && trip.realm !== this.world.realm) this.guide.setOut(this.world.realm, trip.realm);
-    if (wishes.some((w) => w.kind === 'summon' && w.wonder === 'whale' && w.on)) void this.guide.watchWhale();
-    const before = describeWorld(this.world);
-    this.world = applyAll(this.world, wishes);
-    this.refresh();
-    const now = describeWorld(this.world);
-    if (now !== before) this.overlay.herald.tell(`Around you now: ${now}.`);
   }
 
   // What is remembered
@@ -594,14 +590,8 @@ export class App {
 
   private forgetEverything(): void {
     this.letGo();
-    this.clearStars();
+    this.wishes.clearStars();
     this.books.keep(emptyBook);
-  }
-
-  /** What was written in the stars is often a name. */
-  private clearStars(): void {
-    this.world = apply(this.world, { kind: 'write', text: '' });
-    this.refresh();
   }
 
   /** Something was forgotten from outside the conversation, so the conversation has to let go of it too. */
@@ -746,6 +736,7 @@ export class App {
     stage.seenThroughLenses(headset.present ? headset.detail : null);
     stage.update(dt, world, eye);
     this.keepsakes.update(dt);
+    this.play.update(dt);
     sound?.update(dt, {
       air: stage.air, world, night: stage.env.uniforms.uStars.value, moving: views.flying ? 1 : 0.25, camera,
       mouth: creature?.gazePoint() ?? eye,
@@ -777,7 +768,7 @@ export class App {
   /** Breaks a long silence, a few times at most. */
   private remark(): void {
     const { conversation, overlay } = this;
-    if (this.state !== 'awake' || this.remarks >= MOST_REMARKS || this.practice.active || conversation.talking || conversation.waitingForAnswer) return;
+    if (this.state !== 'awake' || this.remarks >= MOST_REMARKS || this.occupied || conversation.talking || conversation.waitingForAnswer) return;
     if (overlay.panel.isOpen || overlay.talk.composing || overlay.notice.helping) return;
     if (Date.now() - conversation.lastWords < IDLE_SECONDS * 1000 * (this.remarks + 1)) return;
     this.remarks++;
@@ -790,8 +781,14 @@ export class App {
     this.tell();
   }
 
-  private suggest(hints: readonly string[]): void {
-    this.overlay.talk.setHints(hints);
+  /** Nobody is waiting for an answer, so there is time for something new. */
+  private invite(): void {
+    if (this.books.book.visits === 1 && this.website?.hasRoom() !== false) this.offers.introduce();
+    this.suggest(hintsFor(this.world, this.tried, Math.random), true);
+  }
+
+  private suggest(hints: readonly string[], leisure = false): void {
+    this.overlay.talk.setHints(hints, leisure);
     this.headset.suggest(hints);
   }
 }

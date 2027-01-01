@@ -24,6 +24,8 @@ export class Overlay {
   readonly talk: TalkBar;
   readonly panel: Panel;
   readonly practice = new PracticeCard();
+  /** For whatever somebody does with their hands. */
+  readonly games = h('div', { class: 'games-front' });
   readonly herald = new Herald();
   readonly notice = new Notice(this.herald, () => this.resume());
   private readonly front: HTMLElement;
@@ -37,7 +39,7 @@ export class Overlay {
     this.panel = new Panel(events.panel, settings);
     this.compass = compass((left, up) => events.turn(left, up));
     this.front = h('div', { class: 'stage-front', inert: true }, this.captions.element, this.talk.element);
-    this.element = h('div', { class: 'overlay' }, this.title.element, this.front, this.practice.element, this.compass, this.panel.element, this.notice.element, this.herald.element);
+    this.element = h('div', { class: 'overlay' }, this.title.element, this.front, this.practice.element, this.compass, this.games, this.panel.element, this.notice.element, this.herald.element);
     this.captions.setVisible(settings.captions);
     this.showButtons(settings.buttons);
   }
@@ -61,6 +63,11 @@ export class Overlay {
     this.front.inert = !shown;
     this.front.classList.toggle('is-shown', shown);
     if (shown && this.interrupted && nothingFocused()) this.resume();
+  }
+
+  /** After something that lay in front of everything else has been closed. */
+  goOn(): void {
+    if (nothingFocused()) this.resume();
   }
 
   /** Gives whoever works with the keyboard somewhere to go on from, after what they were using has gone. */
