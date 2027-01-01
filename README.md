@@ -9,7 +9,7 @@ Visit the island: https://listening-island.vercel.app/play/
   </picture>
 </a>
 
-The picture leads to a film of a whole visit. It is about a minute and a half long and has sound.
+The picture leads to a film of a whole visit. It is about two minutes long and has sound.
 
 High above the clouds there is an island that nobody has spoken to for a very long time. You say hello, the ground shakes, and the island turns out to be the back of a very old turtle called Mossback.
 
