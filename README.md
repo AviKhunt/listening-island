@@ -15,6 +15,8 @@ High above the clouds there is an island that nobody has spoken to for a very lo
 
 Listening Island runs in a browser tab. You talk to the turtle out loud or by typing, it answers, and what you say changes the sky. It remembers your name and what you told it, and every memory grows a flower you can touch.
 
+You can draw on its night sky, and the stars move until they match your drawing. Then you take a picture of it with the turtle and send it to somebody. It also likes to be stroked.
+
 You can also practice with it. Say "practice an interview" and the turtle asks a question, listens until you are done, and tells you how you sounded.
 
 There is no account, no server and no API key. Everything you see and hear is made by code while you watch. The island uses no 3D models, no textures and no sound files.
@@ -55,12 +57,22 @@ Then open http://localhost:5173 in Chrome. This is the website. The island is at
 | Dive into the ocean | The same, in the other direction |
 | Show me all of you | You step back far enough to see the turtle |
 | Sing me a song | It sings |
+| Let me draw something | You draw on the sky with your finger or your mouse |
+| Take a picture | It holds still, and you can save or share what you see |
 | Practice an interview | It asks, listens and measures how you speak |
 | Practice a talk | The same, without a question |
 
-You can also just talk to it. Drag to look around, click the ground to walk, or use the arrow keys.
+You can also just talk to it, or stroke its head. Drag anywhere else to look around, click the ground to walk, or use the arrow keys.
 
 The button in the corner opens a panel. There you can read what it remembers and what you talked about, delete either of them, and set the volume of the voice, the music and the weather.
+
+## Draw in its sky
+
+![A small sailing boat made of stars above the turtle, who looks up at you from below](docs/drawing.jpg)
+
+Press Draw, and the sky turns dark and clear. Whatever you draw on it becomes a place for the stars to go to, and up to 1,500 of them leave their own places and gather along your lines. The drawing belongs to the sky and not to the screen, so it stays where it is when you look around.
+
+Press Picture, and the turtle looks at you and holds still. The picture is made on your device and stays there until you share it.
 
 ## Practice out loud
 
