@@ -41,12 +41,14 @@ export class Controls {
   private pressed: { readonly x: number; readonly y: number; readonly at: number; dragged: boolean } | null = null;
   private spread = 0;
 
-  /** `lettersMove` says whether letter keys count. People who dictate to their computer may not want them to. */
-  constructor(private readonly surface: HTMLElement, private readonly events: ControlEvents, private readonly lettersMove: () => boolean) {
+  /** Behind text, the wheel and the keys belong to the page, which has to be scrolled.
+   * `lettersMove` says whether letter keys count. People who dictate to their computer may not want them to. */
+  constructor(private readonly surface: HTMLElement, private readonly events: ControlEvents, private readonly lettersMove: () => boolean, isBehindText = false) {
     surface.addEventListener('pointerdown', this.down);
     surface.addEventListener('pointermove', this.move);
     surface.addEventListener('pointerup', this.up);
     surface.addEventListener('pointercancel', this.up);
+    if (isBehindText) return;
     surface.addEventListener('wheel', this.wheel, { passive: false });
     addEventListener('keydown', this.key);
     addEventListener('keyup', this.key);

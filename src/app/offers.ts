@@ -28,7 +28,7 @@ export class Offers {
     if (!next) return;
     this.made = new Set([...this.made, next]);
     const { why, label } = SUGGESTIONS[next];
-    this.notice.offer(why, { label: `${label}, ${this.abilities.megabytesFor(next)} MB`, act: () => void this.abilities.fetch(next) }, OFFER_SECONDS);
+    this.notice.offer(why, { label: `${label}, ${this.abilities.megabytesFor(next)} MB`, act: () => void this.abilities.fetch(next) }, OFFER_SECONDS, true);
   }
 
   private isOpen(name: Offered): boolean {

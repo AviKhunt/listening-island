@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
-import { clamp, damp, noise2 } from '../shared/math';
+import { clamp, damp, lerp, noise2 } from '../shared/math';
 import type { Walker } from './walker';
 
 interface Orbit {
@@ -24,6 +24,10 @@ const DRIFT = 0.028;
 const SWAY = 0.17;
 /** After this long without a drag, the view starts to circle again. */
 const IDLE_SECONDS = 3;
+/** How quickly the picture glides to where there is room for it. */
+const LEAN_PACE = 2.6;
+/** Too little to be seen. */
+const A_TRACE = 0.001;
 
 interface Framing {
   readonly fov: number;
@@ -55,6 +59,8 @@ export class Views {
   shake = 0;
   /** Cuts instead of flying, and holds still when nobody is moving it, for people who get dizzy. */
   still = false;
+  /** Where there is room beside the text of a website, as shares of the picture from its middle. Null for where the title leaves it. */
+  lean: { readonly aside: number; readonly above: number } | null = null;
   private opening = true;
   private away = 1;
   private yaw = OPENING.yaw;
@@ -62,6 +68,8 @@ export class Views {
   private distance = OPENING.distance;
   private wantedDistance = OPENING.distance;
   private idle = IDLE_SECONDS;
+  /** Where the picture has been moved to, and how much that counts. */
+  private leaning = { aside: 0, above: 0, share: 0 };
   private clock = 0;
   private width = 1;
   private height = 1;
@@ -129,7 +137,7 @@ export class Views {
     camera.position.lerpVectors(this.standing.position, this.orbiting.position, k);
     camera.position.y += Math.sin(k * Math.PI) * 20 + Math.sin(this.away * Math.PI) * 5;
     camera.quaternion.copy(this.turn.slerpQuaternions(this.standing.quaternion, this.orbiting.quaternion, turned));
-    this.makeRoom(camera, k);
+    this.makeRoom(dt, camera, k);
     this.tremble(camera);
   }
 
@@ -149,15 +157,24 @@ export class Views {
     this.distance = damp(this.distance, this.wantedDistance, 5, dt);
   }
 
-  /** Slides the picture aside while the title is up, the way a view camera shifts its lens. */
-  private makeRoom(camera: PerspectiveCamera, k: number): void {
-    const wanted = this.opening || this.landed ? k : 0;
-    if (wanted < 0.001) {
+  /** Slides the picture aside while the title is up, or for the text of a website, the way a view camera shifts its lens. */
+  private makeRoom(dt: number, camera: PerspectiveCamera, k: number): void {
+    const { width, height, frame } = this;
+    const before = this.leaning;
+    const wanted = this.lean ?? before;
+    // Somebody who gets dizzy sees it there at once. So does everybody for whom it was nowhere before.
+    const glide = (from: number, to: number): number => (this.still ? to : damp(from, to, LEAN_PACE, dt));
+    const share = glide(before.share, this.lean ? 1 : 0);
+    const isNew = before.share < A_TRACE;
+    this.leaning = { share, aside: isNew ? wanted.aside : glide(before.aside, wanted.aside), above: isNew ? wanted.above : glide(before.above, wanted.above) };
+    const title = this.opening || this.landed ? k : 0;
+    const aside = lerp(frame.aside * title, this.leaning.aside, share);
+    const above = lerp(frame.above * title, this.leaning.above, share);
+    if (Math.abs(aside) + Math.abs(above) < A_TRACE) {
       if (camera.view?.enabled) camera.clearViewOffset();
       return;
     }
-    const { width, height, frame } = this;
-    camera.setViewOffset(width, height, -frame.aside * width * wanted, frame.above * height * wanted, width, height);
+    camera.setViewOffset(width, height, -aside * width, above * height, width, height);
   }
 
   private tremble(camera: PerspectiveCamera): void {

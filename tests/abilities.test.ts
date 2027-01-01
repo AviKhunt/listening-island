@@ -55,6 +55,21 @@ afterEach(() => {
 });
 
 describe('what Mossback can learn to do', () => {
+  test('what another tab is fetching already is waited for, and not fetched as well', async () => {
+    let free = (): void => undefined;
+    const held = new Promise<void>((resolve) => (free = resolve));
+    vi.stubGlobal('navigator', { locks: { request: async (_: string, work: () => Promise<unknown>) => held.then(work) } });
+    const abilities = learner();
+    const fetching = abilities.fetch('voice');
+    await Promise.resolve();
+    expect(abilities.stateOf('voice'), 'for whoever looks at the list').toBe('loading');
+    expect(told).toEqual([]);
+    free();
+    expect(await fetching).toBe(true);
+    expect(abilities.stateOf('voice')).toBe('ready');
+    expect(told).toEqual(['speech load']);
+  });
+
   test('nothing is downloaded until somebody asks', async () => {
     const abilities = learner();
     await abilities.recall();

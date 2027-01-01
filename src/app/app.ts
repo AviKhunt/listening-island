@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera } from 'three';
 import type { Creature } from '../creature/creature';
 import { mayBeGrave } from '../mind/brain';
 import { needsCare } from '../mind/care';
@@ -7,8 +7,6 @@ import { changedElsewhere, forgetDiary, loadDiary, saveDiary } from '../mind/dia
 import { arrive, emptyBook, type Book } from '../mind/memory';
 import { OfflineCopy } from '../offline/copy';
 import { surroundings } from '../offline/surroundings';
-import { MODELS } from '../shared/models';
-import { once } from '../shared/once';
 import { practiceIn } from '../practice/asking';
 import { Practice, type PracticeView } from '../practice/practice';
 import type { PracticeKind } from '../practice/questions';
@@ -26,40 +24,39 @@ import { apply, applyAll, describeWorld, hush, initialWorld, MAX_SAPLINGS, type 
 import { Headset } from '../xr/headset';
 import { Abilities, FOR_TALKING } from './abilities';
 import { Bookkeeper } from './bookkeeper';
-import { Controls, type ControlEvents, type Gaze } from './controls';
+import { Controls } from './controls';
 import { Conversation, type Company } from './conversation';
 import { Graphics } from './graphics';
 import { Guide } from './guide';
-import { HEAVY_OR_NOT, hintsFor } from './hints';
+import { Hands } from './hands';
+import { HEAVY_OR_NOT, hintsFor, noteFor } from './hints';
 import { browserShelf } from './keeping';
+import { Loudspeaker } from './loudspeaker';
 import { Offers } from './offers';
 import { stepsOf } from './pace';
 import { describePicture } from './picture';
-import { targetAlong, type Target } from './pointing';
 import type { Quality } from './quality';
 import { defaultSettings, loadSettings, saveSettings } from './settings';
 import { inSight, layOut } from './sight';
 import { sayQuietly } from './silence';
-import { Sound } from './sound';
+import type { Sound } from './sound';
 import { Stage } from './stage';
 import { awaken } from './story';
 import { Storeroom } from './storeroom';
 import type { Strain } from './strain';
 import { Timeline } from './timeline';
 import { Views } from './views';
-import { Walker, type Steering } from './walker';
+import { Walker } from './walker';
+import { HURRY, lightOf, type Website } from './website';
 
 const FADE_SECONDS = 2.6;
 const FIRST_STEP = 1 / 60;
 const IDLE_SECONDS = 50;
 const MOST_REMARKS = 3;
-const ORBIT_SPEED = 0.0052;
-/** Radians a second while a key is held, and for each press of a button. */
-const [TURN_SPEED, TILT_SPEED] = [1.5, 0.8];
-const [TURN_STEP, TILT_STEP, STEP_SECONDS] = [Math.PI / 6, Math.PI / 12, 0.4];
 const STAR_FONT = '700 68px "Alegreya Sans"';
 const PROBLEM_SECONDS = 40;
 const OFFER_AFTER_SECONDS = 9;
+const SOUND_PATIENCE_MS = 1200;
 const PASSAGE_SHAKE = 0.02;
 const PASSAGE_RUMBLE = 0.45;
 /** Standalone headsets draw a little below full sharpness, which nobody notices, to keep up with their screens. */
@@ -83,13 +80,8 @@ export interface AppOptions {
   readonly headset: boolean;
   /** What to practice as soon as Mossback is awake, asked for in the address. */
   readonly practice: PracticeKind | null;
-}
-
-/** What the board in the headset says about the microphone. */
-function noteFor(ear: EarState, learned: number): string {
-  if (ear === 'off') return 'The microphone is off. Point at a suggestion to say it.';
-  if (ear === 'learning') return `Learning to hear, ${Math.round(learned * 100)}%. Point at a suggestion for now.`;
-  return { listening: 'Listening', hearing: 'I can hear you', covered: '' }[ear];
+  /** The website that the island lies behind, when it is not on a page of its own. */
+  readonly website?: Website;
 }
 
 /** Runs a visit from the first look at the island to the last thing said. */
@@ -111,26 +103,15 @@ export class App {
   private readonly ears: Ears;
   private readonly headset: Headset;
   private readonly guide: Guide;
+  private readonly hands: Hands;
   private readonly offers: Offers;
-  private sound: Sound | null = null;
-  private readonly soundSystem = once(async (): Promise<Sound> => {
-    // The larger the steps the sound is made in, the fewer of them a busy computer misses. Every one that is missed crackles.
-    const context = new AudioContext({ latencyHint: 'playback' });
-    await context.resume();
-    const sound = new Sound(context);
-    sound.room.mute(!this.settings.sound);
-    sound.room.setVolumes(this.settings);
-    this.sound = sound;
-    return sound;
-  });
+  private readonly loudspeaker: Loudspeaker;
   private world: World = initialWorld;
   private settings: Settings;
   private state: 'asleep' | 'waking' | 'awake' = 'asleep';
   private sculpted: Promise<Creature> | null = null;
   /** Settles once the visitor has come down from the opening view. */
   private landing: Promise<void> | null = null;
-  private steering: Steering = { forward: 0, side: 0, hurry: false };
-  private gaze: Gaze = { left: 0, up: 0 };
   /** What was said before Mossback was awake enough to answer. */
   private first: readonly string[] = [];
   private tried: ReadonlySet<string> = new Set();
@@ -139,8 +120,11 @@ export class App {
   private last = 0;
   private readonly hasHeadset: boolean;
   private readonly toPractice: PracticeKind | null;
+  private readonly website: Website | null;
+  private resting = false;
 
-  constructor(private readonly root: HTMLElement, { quality, strain, mindBlocked, headset, practice }: AppOptions) {
+  constructor(private readonly root: HTMLElement, { quality, strain, mindBlocked, headset, practice, website = undefined }: AppOptions) {
+    this.website = website ?? null;
     this.graphics = new Graphics(quality, headset, strain);
     this.books = new Bookkeeper(this.shelf, {
       changed: (book) => this.showBook(book),
@@ -151,6 +135,7 @@ export class App {
       refused: () => this.overlay.notice.show('This browser is not saving anything, so the turtle will forget you when you leave.'),
     });
     this.settings = loadSettings(this.shelf, defaultSettings(matchMedia('(prefers-reduced-motion: reduce)').matches));
+    this.loudspeaker = new Loudspeaker(this.settings);
     this.stage = new Stage(this.graphics.renderer, this.graphics.quality, this.world, {
       thunder: (seconds, strength) => this.sound?.ambience.thunder(seconds, strength),
       burst: (at) => this.sound?.ambience.burst(at.distanceTo(this.camera.position)),
@@ -161,8 +146,17 @@ export class App {
     this.guide = new Guide(this.stage, this.walker, this.views, this.timeline);
     this.keepsakes = new Keepsakes(this.stage.env, this.stage.forest.trunks);
     this.stage.scene.add(this.keepsakes.mesh);
+    const { camera, views, walker, stage, keepsakes, timeline } = this;
+    this.hands = new Hands({ canvas: this.graphics.renderer.domElement, camera, views, walker, stage, keepsakes, timeline }, {
+      isAwake: () => this.state === 'awake',
+      isBusy: () => this.practice.busy,
+      isStill: () => this.settings.stillness,
+      head: () => void this.conversation.touched(),
+      memory: (memory) => void this.conversation.recall(memory),
+      splash: () => this.sound?.ambience.step('water'),
+    });
     this.abilities = new Abilities(this.shelf, mindBlocked, () => this.showAbilities());
-    this.storeroom = new Storeroom(this.abilities, new OfflineCopy(surroundings('../')), { putsAway: false, caches: window.caches, onChange: () => this.showAbilities() });
+    this.storeroom = new Storeroom(this.abilities, new OfflineCopy(surroundings(website?.top ?? '../')), { putsAway: false, looksOnly: website !== undefined, caches: window.caches, onChange: () => this.showAbilities() });
     this.conversation = new Conversation(this.company(), loadDiary(this.shelf));
     this.practice = new Practice({
       say: (text) => this.conversation.tell(text),
@@ -182,8 +176,8 @@ export class App {
       lost: () => this.explain(UNPLUGGED),
     });
     this.headset = new Headset(this.graphics.renderer, this.stage.scene, this.stage.env, this.timeline, {
-      seek: (eye, direction) => this.seek(eye, direction),
-      choose: (target) => this.choose(target),
+      seek: (eye, direction) => this.hands.seek(eye, direction),
+      choose: (target) => this.hands.choose(target),
       over: (id) => this.keepsakes.highlight(id),
       say: (text) => this.hear(text),
       putAway: () => this.overlay.notice.hide(),
@@ -192,9 +186,9 @@ export class App {
     this.overlay = new Overlay(
       {
         title: { speak: () => void this.chooseToSpeak(), type: () => void this.chooseToType(), enterVr: () => void this.enterVr() },
-        talk: { send: (text) => this.hear(text), toggleMicrophone: () => void this.toggleMicrophone() },
+        talk: { send: (text) => void this.say(text), toggleMicrophone: () => void this.toggleMicrophone() },
         panel: { forget: (id) => this.forget(id), forgetEverything: () => this.forgetEverything(), forgetTalk: () => this.letGo(), fetch: (name) => void this.storeroom.fetch(name), flip: (name, on) => this.change({ [name]: on }), tune: (name, volume) => this.change({ [name]: volume }), enterVr: () => void this.enterVr() },
-        turn: (left, up) => this.turnBy(left * TURN_STEP, up * TILT_STEP),
+        turn: (left, up) => this.hands.turnBy(left, up),
       },
       { name: this.books.book.name, megabytes: this.abilities.megabytesToTalk, practice: practice !== null },
       this.settings,
@@ -206,12 +200,12 @@ export class App {
   }
 
   async start(): Promise<void> {
-    const { graphics, stage, overlay } = this;
+    const { graphics, stage, overlay, website } = this;
     const canvas = graphics.renderer.domElement;
     canvas.setAttribute('role', 'img');
-    this.root.replaceChildren(h('main', { class: 'sight' }, canvas, overlay.element));
+    this.moveIn(canvas);
     this.watchGraphics(canvas);
-    new Controls(canvas, this.controls(), () => this.settings.letters);
+    new Controls(canvas, this.hands.controls(), () => this.settings.letters, website !== null);
     addEventListener('resize', () => this.fit());
     visualViewport?.addEventListener('resize', () => this.fit());
     visualViewport?.addEventListener('scroll', () => layOut(inSight()));
@@ -235,14 +229,102 @@ export class App {
       console.error('Mossback could not be sculpted.', error);
       overlay.notice.show('Something went wrong while shaping the island. Reload the page to try again.', PROBLEM_SECONDS);
     });
-    void this.abilities.recall();
+    // On a website most people only look, and nobody should load a voice for that.
+    if (!website) void this.abilities.recall();
     void this.storeroom.look();
     await prepared;
+    // Behind a website, the picture that was there before fades away instead. If this one fails, the page can keep it.
+    if (website) {
+      stage.pipeline.fade.value = 0;
+      this.redraw();
+    }
     this.last = performance.now();
     graphics.renderer.setAnimationLoop(this.frame);
     // Not before, because a headset brings a clock of its own, and nothing would be drawn by it yet.
     if (this.hasHeadset) overlay.offerVr();
-    void this.timeline.tween(FADE_SECONDS, (t) => (stage.pipeline.fade.value = 1 - t));
+    if (!website) void this.timeline.tween(FADE_SECONDS, (t) => (stage.pipeline.fade.value = 1 - t));
+  }
+
+  /** On a page of its own it fills the page. Behind a website its words and buttons lie in front of what the page says. */
+  private moveIn(canvas: HTMLCanvasElement): void {
+    const { overlay, website } = this;
+    if (!website) {
+      this.root.replaceChildren(h('main', { class: 'sight' }, canvas, overlay.element));
+      return;
+    }
+    this.root.replaceChildren(h('div', { class: 'sight' }, canvas));
+    website.front.replaceChildren(h('div', { class: 'sight' }, overlay.element));
+    // The page has a title and a greeting already.
+    overlay.title.leave();
+    overlay.title.element.remove();
+  }
+
+  // What the website may ask for
+
+  /** Something was said. Browsers only allow sound after somebody has pressed something, and some never answer before that. */
+  async say(text: string): Promise<void> {
+    this.rest(false);
+    await Promise.race([this.loudspeaker.open(), new Promise((resolve) => setTimeout(resolve, SOUND_PATIENCE_MS))]);
+    this.hear(text);
+  }
+
+  /** Opens the microphone, and the first thing that is heard wakes it. */
+  async listenTo(): Promise<void> {
+    this.rest(false);
+    if (!this.ears.open) await this.toggleMicrophone();
+  }
+
+  /** Where on the page there is room to be seen, as a share of its width and height from the middle. Null for where the title leaves it. */
+  leanTo(room: { readonly aside: number; readonly above: number } | null): void {
+    this.views.lean = room;
+  }
+
+  /** Mossback looks at what is pointed at, wherever on the page that is. */
+  showInterest(px: number, py: number): void {
+    this.hands.follow(px, py);
+  }
+
+  /** Holds everything still until something is said. */
+  rest(on: boolean): void {
+    if (on === this.resting) return;
+    this.resting = on;
+    this.last = performance.now();
+    this.graphics.renderer.setAnimationLoop(on ? null : this.frame);
+    this.tell();
+  }
+
+  /** Silent for a while, because something else on the page can be heard. */
+  stepAside(on: boolean): void {
+    this.loudspeaker.stepAside(on);
+  }
+
+  switchSound(on: boolean): void {
+    this.change({ sound: on });
+    this.tell();
+  }
+
+  /** Loads whatever has been downloaded since, unless nobody has woken it yet. */
+  learn(): void {
+    if (this.state !== 'asleep') void this.abilities.recall();
+  }
+
+  /** Puts the keyboard where the answer goes. */
+  awaitAnswer(): void {
+    this.overlay.talk.resume();
+  }
+
+  /** What speaking out loud would still have to download. */
+  get megabytesToTalk(): number {
+    return this.abilities.megabytesToTalk;
+  }
+
+  showMemories(): void {
+    this.overlay.panel.open();
+  }
+
+  private tell(): void {
+    const { state, world, books, practice, settings, resting } = this;
+    this.website?.changed({ state, mood: lightOf(world), name: books.book.name, memories: books.book.memories.length, practicing: practice.active, sound: settings.sound, resting });
   }
 
   /** Graphics cards run out of room, reset and get swapped. The island comes back when they do. */
@@ -256,6 +338,7 @@ export class App {
     });
     canvas.addEventListener('webglcontextrestored', () => {
       this.graphics.recover(this.stage);
+      if (this.resting) this.redraw();
       canvas.style.visibility = '';
       withdraw();
     });
@@ -264,7 +347,7 @@ export class App {
   // The first few minutes
 
   private async chooseToSpeak(): Promise<void> {
-    const sound = await this.openSound();
+    const sound = await this.loudspeaker.open();
     if (!sound) {
       this.explain(NO_SOUND);
       return;
@@ -281,7 +364,7 @@ export class App {
   }
 
   private async chooseToType(): Promise<void> {
-    await this.openSound();
+    await this.loudspeaker.open();
     if (this.state !== 'asleep') return;
     this.landing ??= this.views.descend();
     this.overlay.title.leave();
@@ -299,7 +382,7 @@ export class App {
 
   /** The microphone is asked for first, because nobody can answer a question on a screen they are no longer looking at. */
   private async enterVr(): Promise<void> {
-    const sound = await this.openSound();
+    const sound = await this.loudspeaker.open();
     if (sound && !this.ears.open) {
       await this.ears.start(sound.context).catch((error: unknown) => console.warn('Going in without a microphone.', error));
       if (this.ears.open) void this.abilities.fetchAll(FOR_TALKING);
@@ -323,8 +406,7 @@ export class App {
   }
 
   private returnToScreen(): void {
-    // Whatever the thumbstick was doing ends with the session.
-    this.walker.steer(this.steering);
+    this.hands.resume();
     if (this.sound) this.sound.speaker.surround = false;
     this.calmDown();
     this.fit();
@@ -334,6 +416,7 @@ export class App {
   private async wake(): Promise<void> {
     if (this.state !== 'asleep' || !this.sculpted) return;
     this.state = 'waking';
+    if (this.website) void this.abilities.recall();
     // Before the title goes, so that whoever pressed its button gets the keyboard back afterwards.
     this.overlay.showTalk(false);
     this.overlay.title.leave();
@@ -395,6 +478,7 @@ export class App {
     if (isListening) overlay.herald.tell('Your turn. Speak or type your answer, and then choose “I am done”.');
     if (view?.state === 'review') overlay.herald.tell('The results are in the region called Practice.');
     this.suggest(view ? practice.choices : hintsFor(this.world, this.tried, Math.random));
+    this.tell();
   }
 
   /** Changes the sky without a word, because somebody is speaking. */
@@ -443,7 +527,7 @@ export class App {
         }
         const { waitingForName, waitingForAnswer } = this.conversation;
         this.suggest(waitingForName ? ['I would rather not say'] : waitingForAnswer ? HEAVY_OR_NOT : hintsFor(this.world, this.tried, Math.random));
-        if (!waitingForAnswer) void this.timeline.wait(OFFER_AFTER_SECONDS).then(() => this.conversation.talking || this.practice.active || this.offers.make(this.sound !== null));
+        if (!waitingForAnswer) void this.timeline.wait(OFFER_AFTER_SECONDS).then(() => this.conversation.talking || this.practice.active || this.website?.hasRoom() === false || this.offers.make(this.sound !== null));
       },
       offerHelp: () => this.offerHelp(),
       puzzled: () => this.offers.puzzled(),
@@ -499,6 +583,7 @@ export class App {
     this.keepsakes.show(book.memories);
     this.overlay.panel.showBook(book);
     this.overlay.title.greet(book.name);
+    this.tell();
   }
 
   private forget(id: string): void {
@@ -553,6 +638,7 @@ export class App {
 
   private showAbilities(): void {
     this.overlay?.panel.showAbilities(this.storeroom.view());
+    this.website?.learned();
   }
 
   private async toggleMicrophone(): Promise<void> {
@@ -560,7 +646,7 @@ export class App {
       this.ears.stop();
       return;
     }
-    const sound = await this.openSound();
+    const sound = await this.loudspeaker.open();
     if (!sound) {
       this.explain(NO_SOUND);
       return;
@@ -572,22 +658,18 @@ export class App {
       return;
     }
     if (this.abilities.stateOf('hearing') === 'ready') return;
-    this.overlay.notice.show(`Learning to hear takes one download of ${MODELS.hearing.megabytes} MB. Type until it is here.`);
+    this.overlay.notice.show(`Learning to hear and to speak takes one download of ${this.abilities.megabytesToTalk} MB. Type until it is here.`);
     void this.abilities.fetchAll(FOR_TALKING);
   }
 
-  private openSound(): Promise<Sound | null> {
-    return this.soundSystem().catch((error: unknown) => {
-      console.warn('There will be no sound.', error);
-      return null;
-    });
+  private get sound(): Sound | null {
+    return this.loudspeaker.sound;
   }
 
   private change(changed: Partial<Settings>): void {
     this.settings = { ...this.settings, ...changed };
     saveSettings(this.shelf, this.settings);
-    this.sound?.room.mute(!this.settings.sound);
-    this.sound?.room.setVolumes(this.settings);
+    this.loudspeaker.adjust(this.settings);
     this.overlay.captions.setVisible(this.settings.captions);
     this.overlay.showButtons(this.settings.buttons);
     this.calmDown();
@@ -599,80 +681,6 @@ export class App {
 
   // Moving about
 
-  private controls(): ControlEvents {
-    return {
-      look: (dx, dy) => {
-        // On the ground the world follows the finger exactly.
-        const perPixel = this.views.flying ? ORBIT_SPEED : (this.camera.fov * Math.PI) / 180 / inSight().height;
-        this.lookAround(dx * perPixel, dy * perPixel);
-      },
-      gaze: (gaze) => (this.gaze = gaze),
-      tap: (x, y) => this.touch(x, y),
-      hover: (x, y) => this.hover(x, y),
-      zoom: (factor) => this.views.flying && this.views.zoom(factor),
-      steer: (steering) => {
-        this.steering = steering;
-        this.walker.steer(steering);
-      },
-    };
-  }
-
-  /** Turns the visitor's head, or carries them round the island when they are floating outside it. */
-  private lookAround(left: number, up: number): void {
-    (this.views.flying ? this.views : this.walker).look(left, up);
-  }
-
-  /** One press of a button turns by a fixed amount: smoothly, or at once for people who get dizzy. */
-  private turnBy(left: number, up: number): void {
-    if (this.settings.stillness) {
-      this.lookAround(left, up);
-      return;
-    }
-    let turned = 0;
-    void this.timeline.tween(STEP_SECONDS, (share) => {
-      this.lookAround(left * (share - turned), up * (share - turned));
-      turned = share;
-    });
-  }
-
-  private lineThrough(px: number, py: number): Vector3 {
-    const { camera } = this;
-    // Measured on the picture itself. While a keyboard covers the page, browsers disagree about where the page begins.
-    const { left, top, width, height } = this.graphics.renderer.domElement.getBoundingClientRect();
-    return new Vector3(((px - left) / width) * 2 - 1, 1 - ((py - top) / height) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
-  }
-
-  /** What can be touched along a line of sight. Before Mossback wakes, only the ground. */
-  private seek(eye: Vector3, direction: Vector3): Target | null {
-    const awake = this.state === 'awake';
-    return targetAlong(eye, direction, {
-      head: (awake && this.stage.creature?.gazePoint()) || null,
-      memoryAlong: (from, towards) => (awake ? this.keepsakes.along(from, towards) : null),
-    });
-  }
-
-  private choose(target: Target): void {
-    // Whoever is speaking should not be spoken to.
-    if (this.practice.busy && (target.kind === 'head' || target.kind === 'memory')) return;
-    if (target.kind === 'head') void this.conversation.touched();
-    else if (target.kind === 'memory') void this.conversation.recall(target.memory);
-    else if (target.kind === 'water') {
-      this.stage.pond.touch(target.x, target.z);
-      this.sound?.ambience.step('water');
-    } else this.walker.walkTo(target.x, target.z);
-  }
-
-  private touch(px: number, py: number): void {
-    const target = this.seek(this.camera.position, this.lineThrough(px, py));
-    if (target && (target.kind === 'head' || !this.views.flying)) this.choose(target);
-  }
-
-  private hover(px: number, py: number): void {
-    const target = this.views.flying ? null : this.seek(this.camera.position, this.lineThrough(px, py));
-    this.keepsakes.highlight(target?.kind === 'memory' ? target.memory.id : null);
-    this.graphics.renderer.domElement.classList.toggle('over-memory', target?.kind === 'memory' || target?.kind === 'head');
-  }
-
   private fit(): void {
     const sight = inSight();
     layOut(sight);
@@ -682,6 +690,14 @@ export class App {
     this.graphics.resize(this.stage);
     const { fov, aspect } = this.camera;
     this.stage.stars.widest = Math.min(WIDEST, 1.7 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect));
+    if (this.resting) this.redraw();
+  }
+
+  /** One picture without any movement in it. A change of size has cleared the last one. */
+  private redraw(): void {
+    if (!this.graphics.renderer.domElement.isConnected) return;
+    this.step(0);
+    this.graphics.render(this.camera, this.stage);
   }
 
   // Every frame
@@ -692,7 +708,9 @@ export class App {
     this.last = now;
     if (!headset.present && graphics.keepPace(passed)) graphics.resize(stage);
     if (headset.present) headset.keepPace(passed);
-    stepsOf(passed).forEach((dt) => this.step(dt));
+    // It is a long way down and a slow awakening for somebody who is only reading a website.
+    const hurry = this.website && this.state === 'waking' ? HURRY : 1;
+    stepsOf(passed * hurry).forEach((dt) => this.step(dt));
     this.listen();
     if (headset.present) graphics.renderForHeadset(headset.camera, stage, headset.blind);
     else graphics.render(this.camera, stage);
@@ -704,15 +722,11 @@ export class App {
   }
 
   private move(dt: number): void {
-    const { steering, gaze, views, walker, headset } = this;
+    const { views, walker, headset } = this;
     this.timeline.update(dt);
-    if (!headset.present && (gaze.left !== 0 || gaze.up !== 0)) this.lookAround(gaze.left * TURN_SPEED * dt, gaze.up * TILT_SPEED * dt);
+    this.hands.update(dt, headset.present);
     if (headset.present) headset.update(dt, { walker, outside: this.world.view === 'fly', shaking: views.shake });
     else if (!views.flying) walker.update(dt);
-    else {
-      if (steering.side) views.look(-steering.side * dt * 0.9, 0);
-      if (steering.forward) views.zoom(1 - steering.forward * dt * 0.7);
-    }
     views.update(dt, this.world.view === 'fly', walker, this.camera);
   }
 
@@ -773,6 +787,7 @@ export class App {
   /** Describes the picture for anyone who cannot see it. */
   private refresh(): void {
     this.graphics.renderer.domElement.setAttribute('aria-label', describePicture(this.world, this.state === 'awake'));
+    this.tell();
   }
 
   private suggest(hints: readonly string[]): void {

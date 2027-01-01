@@ -1,0 +1,549 @@
+/* The page when the island lives behind it. What is written lies on plates, and takes on the light of the sky outside. */
+@property --on-page-plate { syntax: '<color>'; inherits: true; initial-value: #f3e7e3; }
+@property --on-page-ink { syntax: '<color>'; inherits: true; initial-value: #2b1d22; }
+@property --on-page-soft { syntax: '<color>'; inherits: true; initial-value: #5f474e; }
+@property --on-page-accent { syntax: '<color>'; inherits: true; initial-value: #7c2b3a; }
+@property --on-page-on { syntax: '<color>'; inherits: true; initial-value: #fff4f0; }
+
+/* Without the island there are no plates, and everything lies on the page itself. */
+.plate {
+  display: contents;
+}
+
+.behind,
+.front {
+  display: none;
+}
+
+.is-living {
+  --dock: 8.5rem;
+  transition: --on-page-plate 1.8s ease, --on-page-ink 1.8s ease, --on-page-soft 1.8s ease, --on-page-accent 1.8s ease, --on-page-on 1.8s ease;
+}
+
+/* Nothing that is scrolled to should end up behind the place to talk. */
+.is-living[data-state='awake'] {
+  scroll-padding-block: 1rem var(--dock);
+}
+
+.is-living .site {
+  background: #9fc3cc;
+}
+
+.is-living .behind {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  display: block;
+}
+
+/* A finger that goes up or down scrolls the page. To the side, it looks around. */
+.is-living .behind canvas {
+  touch-action: pan-y;
+}
+
+.is-living .front {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: block;
+  color: #eef4ea;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.is-living :is(.hero, main, .foot) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.is-living :is(.hero-words > *, .hero-choices > *, .top, .switches, .go-on, .plate, .foot > *) {
+  pointer-events: auto;
+}
+
+/* The first picture stays until the island itself has been drawn. */
+.is-living .hero-view {
+  position: fixed;
+  background: none;
+  pointer-events: none;
+  transition: opacity 1.8s ease, visibility 0s 1.8s;
+}
+
+.is-living .hero-view::after {
+  display: none;
+}
+
+.is-here .hero-view {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.is-living #hero > .hero-choices:not(#hello) {
+  display: none;
+}
+
+/* Once it is awake, it does the talking. */
+.is-living :is(.hero-words, #hello) {
+  transition: opacity 0.9s ease, translate 1.2s cubic-bezier(0.3, 0, 0.2, 1), visibility 0s 1.2s;
+}
+
+.is-living:is([data-state='waking'], [data-state='awake']) :is(.hero-words, #hello) {
+  opacity: 0;
+  translate: 0 -1.5rem;
+  visibility: hidden;
+}
+
+.is-living .top {
+  right: calc(var(--edge) + 3.9rem);
+  white-space: nowrap;
+}
+
+/* Written on the sky itself, in whatever can be read there. */
+.is-living :is(.top, .switches, .go-on) {
+  color: var(--on-page-ink);
+  text-shadow: 0 0 0.4em var(--on-page-plate), 0 0 0.9em var(--on-page-plate);
+}
+
+.is-living :is(.switches .quiet, .go-on) {
+  --line: color-mix(in srgb, var(--on-page-ink) 60%, transparent);
+}
+
+/* Once the sky can have any color, they need something of their own to lie on. */
+.is-living[data-state='awake'] :is(.top, .go-on) {
+  background: var(--on-page-plate);
+  clip-path: polygon(0.8rem 0, calc(100% - 0.8rem) 0, 100% 50%, calc(100% - 0.8rem) 100%, 0.8rem 100%, 0 50%);
+  text-shadow: none;
+}
+
+.is-living[data-state='awake'] .top {
+  padding: 0 1.5rem;
+}
+
+.is-living[data-state='awake'] .go-on {
+  padding: 0.5rem 1.3rem;
+}
+
+/* It would be easy to think that this is all there is. */
+.go-on {
+  position: absolute;
+  bottom: clamp(1rem, 3svh, 2rem);
+  left: var(--edge);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.is-living .site .go-on {
+  color: var(--on-page-ink);
+  text-decoration: none;
+}
+
+.is-living[data-state='awake'] .go-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1.4s ease 3s;
+}
+
+.switches {
+  position: absolute;
+  z-index: 2;
+  right: var(--edge);
+  bottom: clamp(0.6rem, 2svh, 1.4rem);
+  display: grid;
+  gap: 0.4rem;
+  justify-items: end;
+}
+
+.switches .quiet {
+  position: static;
+  white-space: nowrap;
+  min-height: 2.75rem;
+  padding: 0 1.2rem;
+  clip-path: polygon(0.8rem 0, calc(100% - 0.8rem) 0, 100% 50%, calc(100% - 0.8rem) 100%, 0.8rem 100%, 0 50%);
+  background: var(--on-page-plate);
+  font-size: 1rem;
+  text-shadow: none;
+}
+
+.switches .quiet:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--on-page-accent);
+  color: var(--on-page-on);
+}
+
+/* Plates */
+
+.is-living main > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  width: 100%;
+  min-height: 100svh;
+  margin: 0;
+  padding: 11svh var(--edge);
+  background: none;
+  color: var(--on-page-ink);
+}
+
+.is-living main > [data-side='right'] {
+  justify-items: end;
+}
+
+.is-living .plate {
+  --corner: 1.5rem;
+  --ink: var(--on-page-ink);
+  --mist: var(--on-page-ink);
+  --soft: var(--on-page-soft);
+  --lichen: var(--on-page-accent);
+  --lantern: var(--on-page-accent);
+  display: grid;
+  gap: 1.5rem;
+  width: min(38rem, 46vw);
+  padding: clamp(1.6rem, 3vw, 2.8rem);
+  clip-path: polygon(var(--corner) 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0 calc(100% - var(--corner)), 0 var(--corner));
+  background: var(--on-page-plate);
+  color: var(--on-page-ink);
+  transition: opacity 0.7s ease, visibility 0s;
+}
+
+.is-living .sea .plate {
+  width: min(56rem, 56vw);
+}
+
+.is-living .plate h2 {
+  font-size: clamp(1.7rem, 2.7vw, 2.5rem);
+}
+
+.is-living .plate .words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: none;
+}
+
+.is-living .plate :is(.view, .sentences, .petal, .below),
+.is-living .rehearsal img {
+  display: none;
+}
+
+.is-living .plate .window {
+  display: block;
+}
+
+.is-living .plate .scute-main {
+  --lantern: var(--on-page-accent);
+  color: var(--on-page-on);
+}
+
+.is-living .plate .scute-main:hover {
+  background-color: color-mix(in srgb, var(--on-page-accent) 82%, var(--on-page-plate));
+  filter: none;
+}
+
+.is-living .plate .scute-main:focus-visible {
+  background-color: var(--on-page-ink);
+  color: var(--on-page-plate);
+}
+
+.is-living .plate .quiet {
+  --line: color-mix(in srgb, var(--on-page-ink) 55%, transparent);
+}
+
+.is-living .plate .hint {
+  background: color-mix(in srgb, var(--on-page-ink) 13%, var(--on-page-plate));
+  color: var(--on-page-ink);
+}
+
+.is-living .plate .hint:is(:hover, :focus-visible) {
+  background: var(--on-page-accent);
+  color: var(--on-page-on);
+}
+
+.is-living .plate :focus-visible {
+  outline-color: var(--on-page-ink);
+}
+
+.is-living .plate .screening {
+  display: grid;
+  grid-template: none;
+  grid-template-areas: none;
+  gap: 1rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.is-living .plate .screening > * {
+  grid-area: auto;
+  width: 100%;
+  margin: 0;
+}
+
+.is-living .site .plate dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1.3rem 1.8rem;
+}
+
+.is-living .site .places dl {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.is-living .foot {
+  background: var(--on-page-plate);
+  color: var(--on-page-ink);
+  padding-bottom: calc(var(--dock) + 1rem);
+}
+
+/* If the island has to give up after all, the page shows its pictures again, and nobody is there to answer. */
+.askable {
+  display: none;
+}
+
+.is-living .askable {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.4rem;
+}
+
+/* There, but the island is not here yet to listen. */
+.is-living .quiet:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* One sentence with a gap in it. */
+.tell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 0.9rem;
+}
+
+.tell:focus {
+  outline: none;
+}
+
+.tell label {
+  font: 400 1.35rem/1.5 var(--telling);
+}
+
+.tell input {
+  flex: 1 1 11rem;
+  min-width: 0;
+  min-height: 3.2rem;
+  border: 0;
+  border-bottom: 2px solid currentColor;
+  border-radius: 0;
+  background: none;
+  font-size: 1.25rem;
+}
+
+.tell input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+.tell p {
+  flex: 1 1 100%;
+  min-height: 1.5em;
+}
+
+/* While somebody practices, they are alone with the turtle. */
+.is-practicing :is(main, .foot, .top, .switches, .go-on) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.7s ease, visibility 0s 0.7s;
+}
+
+/* Its words and the place to answer stay with it, wherever it goes. */
+.is-living .front .stage-front {
+  grid-template-columns: minmax(0, 1fr);
+  right: var(--room-to, 0);
+  left: var(--room-from, 0);
+  gap: 0.9rem;
+  padding: 0 clamp(1rem, 2.5vw, 2.2rem) max(1.2rem, env(safe-area-inset-bottom));
+  background: none;
+  transition: opacity 1.2s ease, left 0.9s cubic-bezier(0.3, 0, 0.2, 1), right 0.9s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.is-living .front .notice {
+  background: rgb(var(--deep) / 0.96);
+  left: calc(var(--room-from, 0%) + 1.2rem);
+  max-width: min(27rem, 100vw - 7rem);
+}
+
+.is-living .front .talk {
+  padding: 0.9rem 1.2rem 0.7rem;
+  background: rgb(var(--deep) / 0.92);
+  clip-path: polygon(1rem 0, calc(100% - 1rem) 0, 100% 1rem, 100% calc(100% - 1rem), calc(100% - 1rem) 100%, 1rem 100%, 0 calc(100% - 1rem), 0 1rem);
+  text-shadow: none;
+}
+
+.is-living .front .hints {
+  margin-bottom: 0.5rem;
+}
+
+.is-living .front .hint {
+  background: rgb(238 244 234 / 0.14);
+}
+
+.is-living .front .hint:is(:hover, :focus-visible) {
+  background: var(--lantern);
+}
+
+/* Upright and very narrow screens have no room beside the text, so the turtle looks over it. */
+@media (max-width: 62rem) and (max-aspect-ratio: 1/1), (max-width: 40rem) {
+  .is-living {
+    --dock: 7.5rem;
+  }
+
+  .is-living main > section {
+    align-items: start;
+    padding: 50svh var(--edge) 1.5rem;
+  }
+
+  .is-living :is(.plate, .sea .plate) {
+    width: 100%;
+  }
+
+  /* Over what somebody reads, its words need something to lie on. */
+  .is-living .is-over-text .captions {
+    padding: 0.7rem 1.1rem;
+    background: rgb(var(--deep) / 0.9);
+    text-shadow: none;
+  }
+
+  .is-living .is-over-text .captions:not(:has(.said-by-mossback:not(:empty, .is-fading))) {
+    visibility: hidden;
+  }
+
+  .is-living .is-over-text .hints {
+    display: none;
+  }
+
+  .is-living .front .talk {
+    background: rgb(var(--deep) / 0.94);
+  }
+
+  /* The sentences first, so that they can be reached while the sky is in sight. */
+  .is-living .skies .words {
+    display: contents;
+  }
+
+  .is-living .skies .words p {
+    order: 1;
+  }
+
+  /* An on-screen keyboard leaves little room, and the field that is written in needs all of it. */
+  .is-living:has(.tell input:focus) .stage-front {
+    visibility: hidden;
+  }
+
+  /* What can wait does not lie over what somebody reads. */
+  .is-living .is-over-text .notice.can-wait {
+    visibility: hidden;
+  }
+
+  /* Below the button until it wakes, and above its head afterwards. */
+  .switches {
+    right: auto;
+    bottom: 0.9rem;
+    left: var(--edge);
+    grid-auto-flow: column;
+    transition: opacity 0.9s ease, visibility 0s 0.9s;
+  }
+
+  .is-living[data-state='waking'] .switches {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .is-living[data-state='awake'] .switches {
+    top: 7.4rem;
+    bottom: auto;
+  }
+
+  .is-living .hero {
+    padding-bottom: 4.2rem;
+  }
+
+  .go-on {
+    top: 4.4rem;
+    bottom: auto;
+  }
+
+  /* Four links and the button in the corner share a narrow line. */
+  .is-living .top {
+    gap: clamp(0.7rem, 3.4vw, 2rem);
+  }
+
+  .is-living[data-state='awake'] .top {
+    padding: 0 1.1rem;
+  }
+}
+
+/* A phone held sideways. One row of suggestions is enough, and the face stays free. */
+@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  .is-living .front .stage-front {
+    gap: 0.4rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .is-living .front .talk {
+    padding-block: 0.5rem 0.4rem;
+  }
+
+  .is-living .front .hints {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    margin-bottom: 0.1rem;
+  }
+
+  .is-living .front .hint {
+    flex: none;
+  }
+
+  .is-living .said-by-mossback {
+    font-size: 1.15rem;
+  }
+
+  .is-living[data-state='awake'] :is(.go-on, .switches) {
+    right: auto;
+    bottom: auto;
+    left: var(--edge);
+  }
+
+  .is-living[data-state='awake'] .go-on {
+    top: 0.9rem;
+  }
+
+  .is-living[data-state='awake'] .switches {
+    top: 4.2rem;
+    justify-items: start;
+  }
+}
+
+/* The smallest phones. The code has a link at the bottom of the page as well. */
+@media (max-width: 23.5rem) {
+  .is-living .top a[href*='github'] {
+    display: none;
+  }
+
+  .is-living .plate .scute-main {
+    padding-inline: 1.35rem;
+    font-size: 1.15rem;
+  }
+
+  .switches .quiet {
+    padding: 0 0.8rem;
+    font-size: 0.9rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .is-living .plate {
+    border: 2px solid;
+    clip-path: none;
+  }
+}

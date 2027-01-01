@@ -20,6 +20,8 @@
   </head>
   <body class="site">
     <a class="skip" href="#skies">Skip to the content</a>
+    <!-- Where the island lives, if this device can draw it. Everything else lies in front of it. -->
+    <div class="behind" id="behind" role="region" aria-label="The island"></div>
     <header class="hero" id="hero">
       <div class="hero-view" id="hero-view">
         <picture>
@@ -30,23 +32,33 @@
         </picture>
       </div>
       <nav class="top" aria-label="On this page">
+        <a class="alone" href="./play/" hidden>Full screen</a>
         <a href="#film">Film</a>
         <a href="#take-it-with-you">Download</a>
         <a href="https://github.com/AviKhunt/listening-island">Code</a>
       </nav>
       <div class="hero-words">
         <h1>Listening Island</h1>
-        <p class="lead">High above the clouds, it wakes up when you say hello.</p>
+        <p class="lead" id="lead">High above the clouds, it wakes up when you say hello.</p>
       </div>
       <div class="hero-choices">
         <a class="scute scute-main" href="./play/"><span>Visit the island</span></a>
         <a class="quiet" href="#film">Watch the film</a>
         <p>It opens in your browser. There is no account and nothing to install.</p>
       </div>
+      <div class="hero-choices" id="hello" hidden>
+        <button class="scute scute-main" type="button" id="say-hello"><span>Say hello</span></button>
+        <button class="quiet" type="button" id="speak" disabled>Say it out loud</button>
+        <p>It is asleep behind this page. Wake it up, and it stays with you while you read. <span id="price">Speaking out loud downloads about 133 MB, once.</span></p>
+      </div>
+      <a class="quiet go-on alone" href="#skies" hidden>Scroll down, and it comes along</a>
     </header>
+    <!-- What it says, and the place to answer. -->
+    <div class="front" id="front" role="region" aria-label="Talk to the turtle"></div>
 
     <main>
-      <section class="skies" id="skies" aria-labelledby="skies-title">
+      <section data-side="left" class="skies" id="skies" aria-labelledby="skies-title">
+        <div class="plate">
         <div class="words">
           <h2 id="skies-title">What you say changes the sky</h2>
           <p>The island is the back of a turtle called Mossback. Talk to it out loud, or type. Choose a sentence, and this is what happens.</p>
@@ -117,7 +129,7 @@
               </figcaption>
             </figure>
           </div>
-          <fieldset class="sentences">
+          <fieldset class="sentences" id="sentences">
             <legend class="for-screen-readers">Say something to Mossback</legend>
             <label class="hint"><input type="radio" name="sky" value="hello" checked />Hello?</label>
             <label class="hint"><input type="radio" name="sky" value="snow" />Make it snow</label>
@@ -131,9 +143,11 @@
           </fieldset>
           <p class="for-screen-readers" role="status" id="answer"></p>
         </form>
+        </div>
       </section>
 
-      <section class="rehearsal" id="practice" aria-labelledby="practice-title">
+      <section data-side="right" class="rehearsal" id="practice" aria-labelledby="practice-title">
+        <div class="plate">
         <div class="words">
           <h2 id="practice-title">Practice with someone who only listens</h2>
           <p>An interview or a talk is easier when you have said it out loud before. Ask Mossback to practice, and it asks you a question and then lets you finish. The longer you speak, the more lights come into the sky to listen.</p>
@@ -145,19 +159,30 @@
           </p>
         </div>
         <img src="/media/practice.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Paper lanterns float around the turtle at night. A card beside it shows the question Tell me about yourself, how long the answer was and how fast, and a line on which speech and silence follow each other." />
+        </div>
       </section>
 
-      <section class="memory-of-you" aria-labelledby="memory-title">
+      <section data-side="left" class="memory-of-you" aria-labelledby="memory-title">
+        <div class="plate">
         <img class="petal" src="/media/flowers.webp" width="900" height="1200" loading="lazy" decoding="async" alt="Tall flowers in different colors grow in the meadow on the shell, and the turtle looks at them" />
         <div class="words">
           <h2 id="memory-title">It remembers you, and nobody else does</h2>
           <p>Tell it your name, who you love and what you are hoping for. A flower grows where you stand for each thing it remembers, and when you touch one, you hear what it is.</p>
-          <blockquote class="said-by-mossback">Avi. You came back. I kept your place warm.</blockquote>
+          <blockquote class="said-by-mossback" id="came-back">Avi. You came back. I kept your place warm.</blockquote>
           <p>All of it stays in your browser. You can read every memory, let go of a single one, or ask it to forget everything.</p>
+          <form class="tell" id="tell" hidden>
+            <label for="loved">I love</label>
+            <input id="loved" name="loved" maxlength="80" autocomplete="off" placeholder="the smell of rain" required />
+            <button class="scute scute-main" type="submit"><span>Tell it</span></button>
+            <p id="known" role="status"></p>
+            <button class="quiet" type="button" id="memories" hidden>See what it remembers</button>
+          </form>
+        </div>
         </div>
       </section>
 
-      <section class="sea" id="film" aria-labelledby="film-title">
+      <section data-side="right" class="sea" id="film" aria-labelledby="film-title">
+        <div class="plate">
         <div class="below" id="below">
           <img src="/media/below.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="The turtle swims under water, seen from below. The light of the surface plays on its belly." />
         </div>
@@ -166,7 +191,7 @@
             <h2 id="film-title">The film</h2>
             <p>A whole visit in a minute and a half. It has sound.</p>
           </div>
-          <video class="film" controls preload="none" playsinline poster="/docs/turtle.jpg" width="1280" height="720" src="/docs/film.mp4" aria-describedby="film-words"></video>
+          <video class="film" id="watch" controls preload="none" playsinline poster="/docs/turtle.jpg" width="1280" height="720" src="/docs/film.mp4" aria-describedby="film-words"></video>
           <details id="film-words">
             <summary>What happens in the film</summary>
             <p>You stand on a green hill above the clouds and say hello. The ground shakes, the head of a giant turtle rises in front of you, and it asks what you are called.</p>
@@ -174,9 +199,11 @@
             <p>The turtle has a slow, deep voice, and the music changes with the place. When you open the page a second time, it still knows your name.</p>
           </details>
         </div>
+        </div>
       </section>
 
-      <section class="take" id="take-it-with-you" aria-labelledby="take-title">
+      <section data-side="left" class="take" id="take-it-with-you" aria-labelledby="take-title">
+        <div class="plate">
         <div class="words">
           <h2 id="take-title">Take it with you</h2>
           <p>Everything runs on your own device, so you can download all of it. Then the island opens without the internet, and it can still talk, listen and remember.</p>
@@ -184,9 +211,11 @@
           <div class="install" id="install"></div>
         </div>
         <div class="take-list" id="take-list"></div>
+        </div>
       </section>
 
-      <section class="places" aria-labelledby="places-title">
+      <section data-side="right" class="places" aria-labelledby="places-title">
+        <div class="plate">
         <h2 id="places-title">Where it runs</h2>
         <dl>
           <div>
@@ -202,9 +231,11 @@
             <dd>Open this page in the browser of the headset and choose Enter in VR. So far I have only tested it in an emulator.</dd>
           </div>
         </dl>
+        </div>
       </section>
 
-      <section class="making" aria-labelledby="making-title">
+      <section data-side="left" class="making" aria-labelledby="making-title">
+        <div class="plate">
         <h2 id="making-title">How it is made</h2>
         <dl>
           <div>
@@ -225,15 +256,18 @@
           </div>
         </dl>
         <p><a href="https://github.com/AviKhunt/listening-island">Read the code on GitHub</a></p>
+        </div>
       </section>
 
-      <section class="feedback" aria-labelledby="feedback-title">
+      <section data-side="right" class="feedback" aria-labelledby="feedback-title">
+        <div class="plate">
         <h2 id="feedback-title">Tell me how it went</h2>
         <p>I would like to know what you said and what it answered. If something broke, please tell me which browser and device you used.</p>
         <p class="feedback-choices">
           <a class="scute scute-main" href="https://github.com/AviKhunt/listening-island/issues/new?template=feedback.yml"><span>Send feedback</span></a>
           <a class="quiet" href="https://www.linkedin.com/in/avikhunt">Write to me on LinkedIn</a>
         </p>
+        </div>
       </section>
     </main>
 

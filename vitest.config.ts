@@ -4,7 +4,8 @@ import { defineConfig } from 'vitest/config';
 const NEEDS_A_BROWSER = [
   'src/main.ts',
   'src/site/{main,storefront}.ts',
-  'src/app/{app,stage,graphics,sound,controls,guide,story}.ts',
+  'src/site/living/living.ts',
+  'src/app/{app,stage,graphics,sound,controls,guide,hands,story}.ts',
   'src/audio/{room,ambience}.ts',
   'src/creature/{creature,eye,flippers,garden,head,hull,neck,skin}.ts',
   'src/render/{clouds,depths,fullscreen,glsl,noise3d,paint,passes,pipeline,quilt,tone,veil}.ts',

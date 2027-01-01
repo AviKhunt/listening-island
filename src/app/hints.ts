@@ -1,4 +1,5 @@
 import type { World } from '../world/state';
+import type { EarState } from '../ui/talk';
 
 const SHOWN = 3;
 
@@ -27,4 +28,11 @@ export function hintsFor(world: World, tried: ReadonlySet<string>, chance: () =>
   const start = Math.floor(chance() * Math.min(3, from.length));
   const useful = world.realm !== 'sky' || tried.has(PRACTICE) ? [] : [PRACTICE];
   return [...back, ...useful, ...from.slice(start), ...from.slice(0, start)].slice(0, SHOWN);
+}
+
+/** What the board in the headset says about the microphone. */
+export function noteFor(ear: EarState, learned: number): string {
+  if (ear === 'off') return 'The microphone is off. Point at a suggestion to say it.';
+  if (ear === 'learning') return `Learning to hear, ${Math.round(learned * 100)}%. Point at a suggestion for now.`;
+  return { listening: 'Listening', hearing: 'I can hear you', covered: '' }[ear];
 }

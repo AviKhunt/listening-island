@@ -8,13 +8,13 @@ const key = (code: string, type: 'keydown' | 'keyup' = 'keydown', target: EventT
   return event;
 };
 
-function setting({ letters = true } = {}) {
+function setting({ letters = true, isBehindText = false } = {}) {
   const surface = document.createElement('canvas');
   surface.setPointerCapture = (): void => undefined;
   document.body.replaceChildren(surface);
   const events = { look: vi.fn(), tap: vi.fn(), hover: vi.fn(), zoom: vi.fn(), steer: vi.fn(), gaze: vi.fn() };
   const choice = { letters };
-  new Controls(surface, events, () => choice.letters);
+  new Controls(surface, events, () => choice.letters, isBehindText);
   const pointer = (type: string, x: number, y: number, pointerId = 1): void => void surface.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId, button: 0, bubbles: true }));
   return { surface, events, choice, pointer };
 }
@@ -108,5 +108,27 @@ describe('the mouse and fingers', () => {
     pointer('pointerdown', 100, 0, 2);
     pointer('pointermove', 200, 0, 2);
     expect(events.zoom).toHaveBeenLastCalledWith(0.5);
+  });
+});
+
+describe('behind the text of a website', () => {
+  test('the page can be scrolled with the wheel and the keys', () => {
+    const { surface, events } = setting({ isBehindText: true });
+    const wheel = new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true });
+    surface.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(false);
+    key('ArrowDown');
+    expect(events.zoom).not.toHaveBeenCalled();
+    expect(events.steer).not.toHaveBeenCalled();
+  });
+
+  test('it can still be touched and looked around in', () => {
+    const { events, pointer } = setting({ isBehindText: true });
+    pointer('pointerdown', 10, 10);
+    pointer('pointerup', 10, 10);
+    expect(events.tap).toHaveBeenCalledWith(10, 10);
+    pointer('pointerdown', 10, 10);
+    pointer('pointermove', 60, 10);
+    expect(events.look).toHaveBeenCalledWith(50, 0);
   });
 });

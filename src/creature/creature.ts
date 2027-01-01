@@ -38,7 +38,7 @@ export class Creature {
   private wanted: Feeling = FEELINGS.asleep;
   private clock = 0;
   private blinkAt = 4;
-  private glance: { readonly at: Vector3; until: number } | null = null;
+  private glance: { readonly at: Vector3; readonly until: number; readonly isIdle: boolean } | null = null;
   private saccade = { yaw: 0, pitch: 0, until: 0 };
   private gesture: { readonly kind: Gesture; since: number } | null = null;
   private readonly before = new Vector3();
@@ -66,7 +66,13 @@ export class Creature {
 
   /** Looks at something other than the visitor for a while. */
   lookAt(at: Vector3, seconds: number): void {
-    this.glance = { at: at.clone(), until: this.clock + seconds };
+    this.glance = { at: at.clone(), until: this.clock + seconds, isIdle: false };
+  }
+
+  /** Looks at something out of curiosity, unless there is something more important to see. */
+  follow(at: Vector3, seconds: number): void {
+    if (this.glance && !this.glance.isIdle) return;
+    this.glance = { at: at.clone(), until: this.clock + seconds, isIdle: true };
   }
 
   update(dt: number, visitor: Vector3): void {

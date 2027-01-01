@@ -40,8 +40,8 @@ export class Notice {
     if (this.fill('message', [h('p', {}, text)], seconds)) this.herald.tell(text);
   }
 
-  /** Suggests something the visitor can do. Stays until they choose, or has waited long enough, or it is taken back with what this returns. */
-  offer(text: string, action: NoticeAction, seconds: number): () => void {
+  /** Suggests something the visitor can do. Stays until they choose, or has waited long enough, or it is taken back with what this returns. One that `canWait` may be kept out of sight while there is no room for it. */
+  offer(text: string, action: NoticeAction, seconds: number, canWait = false): () => void {
     const choose = (act: () => void): (() => void) => () => {
       this.hide();
       act();
@@ -56,6 +56,7 @@ export class Notice {
           h('button', { class: 'small small-quiet', type: 'button', onclick: choose(() => undefined) }, 'Not now')),
       ],
       seconds,
+      canWait,
     );
     if (shown) this.herald.tell(`${text} You can choose “${action.label}” or “Not now”.`);
     return () => {
@@ -82,10 +83,11 @@ export class Notice {
   }
 
   /** Returns false when the numbers for help are in the way, which nothing may cover. */
-  private fill(kind: Notice['showing'], content: readonly Node[], seconds: number | null): boolean {
+  private fill(kind: Notice['showing'], content: readonly Node[], seconds: number | null, canWait = false): boolean {
     if (this.showing === 'help') return false;
     const inUse = holdsFocus(this.element);
     this.showing = kind;
+    this.element.classList.toggle('can-wait', canWait);
     clearTimeout(this.timer);
     this.element.replaceChildren(...content);
     this.element.inert = false;

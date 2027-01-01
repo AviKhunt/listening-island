@@ -8,6 +8,8 @@ import type { Abilities } from './abilities';
 export interface StoreroomOptions {
   /** Whether a model is put away again once it has arrived, as on the website, where nobody talks. */
   readonly putsAway: boolean;
+  /** Somebody else on this page brings the offline copy up to date. */
+  readonly looksOnly?: boolean;
   readonly caches: CacheStorage | undefined;
   readonly onChange: () => void;
 }
@@ -66,7 +68,7 @@ export class Storeroom {
   async look(): Promise<void> {
     await this.copy.look();
     await this.takeStock();
-    await this.copy.refresh((share) => this.follow(share));
+    if (!this.options.looksOnly) await this.copy.refresh((share) => this.follow(share));
     this.options.onChange();
   }
 

@@ -5,6 +5,7 @@ import type { Message } from '../mind/persona';
 import { Helper, type Hired, type HelperState } from '../shared/helper';
 import { isKept, type IsKept } from '../shared/kept';
 import { MODELS, type ModelName } from '../shared/models';
+import { inTurn } from '../shared/turns';
 import type { AbilityView } from '../ui/downloads';
 import { murmur } from '../voice/murmur';
 import type { VoiceSource } from '../voice/speaker';
@@ -62,6 +63,8 @@ export class Abilities {
   private readonly instinct = new Helper<Remark, Meaning>(worker(() => new Worker(new URL('../mind/instinct.worker.ts', import.meta.url), { type: 'module' })), () => this.onChange());
   private readonly mind = new Helper<readonly Message[], string>(worker(() => new Worker(new URL('../mind/language.worker.ts', import.meta.url), { type: 'module' })), () => this.onChange());
   private progress: Readonly<Partial<Record<ModelName, number>>> = {};
+  /** Waiting until it has been fetched somewhere else. */
+  private queued: ReadonlySet<ModelName> = new Set();
   private hums = 0;
 
   constructor(private readonly shelf: Shelf, private readonly mindBlocked: string | null, private readonly onChange: () => void, private readonly stillHere: IsKept = isKept) {}
@@ -74,7 +77,7 @@ export class Abilities {
   }
 
   stateOf(name: ModelName): HelperState {
-    return this[name].state;
+    return this.queued.has(name) ? 'loading' : this[name].state;
   }
 
   /** How much of it has arrived, 0..1. */
@@ -114,11 +117,13 @@ export class Abilities {
   }
 
   private async load(name: ModelName): Promise<boolean> {
-    const loading = this[name].load((share) => {
+    const load = (): Promise<void> => this[name].load((share) => {
       const before = this.progress[name] ?? 0;
       this.progress = { ...this.progress, [name]: share };
       if (Math.floor(share * 100) !== Math.floor(before * 100)) this.onChange();
     });
+    const isHere = this[name].state === 'ready' || this[name].state === 'loading';
+    const loading = isHere ? load() : this.inTurn(name, load);
     this.onChange();
     try {
       await loading;
@@ -132,6 +137,15 @@ export class Abilities {
     } finally {
       this.onChange();
     }
+  }
+
+  /** The website has a second list of downloads, and other tabs have their own. */
+  private inTurn(name: ModelName, load: () => Promise<void>): Promise<void> {
+    this.queued = new Set([...this.queued, name]);
+    return inTurn(name, () => {
+      this.queued = new Set([...this.queued].filter((other) => other !== name));
+      return load();
+    });
   }
 
   /** Frees the memory a model takes, for a page where nobody talks. */

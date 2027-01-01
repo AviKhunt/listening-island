@@ -6,6 +6,7 @@ import '@fontsource/inknut-antiqua/latin-400.css';
 import '@fontsource/inknut-antiqua/latin-500.css';
 import './ui/kit.css';
 import './ui/style.css';
+import './ui/full.css';
 import './ui/practice.css';
 import { forgetLost } from './app/abilities';
 import { App } from './app/app';

@@ -1,11 +1,3 @@
-html,
-body {
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
-  background: rgb(var(--deep));
-}
-
 /* What an on-screen keyboard leaves uncovered. Everything is laid out inside it. */
 .sight {
   position: fixed;

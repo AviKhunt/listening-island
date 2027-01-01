@@ -57,6 +57,15 @@ describe('news for screen readers', () => {
 });
 
 describe('notices', () => {
+  test('says which offers can wait until there is room for them', () => {
+    const notice = new Notice({ tell: vi.fn(), warn: vi.fn() });
+    const act = vi.fn();
+    notice.offer('It could speak.', { label: 'Download voice', act }, 40, true);
+    expect(notice.element.classList.contains('can-wait')).toBe(true);
+    notice.offer('Drawing has stopped.', { label: 'Reload', act }, 40);
+    expect(notice.element.classList.contains('can-wait')).toBe(false);
+  });
+
   test('a message goes away by itself', () => {
     const notice = noticeWith();
     notice.show('Saved nothing.', 5);

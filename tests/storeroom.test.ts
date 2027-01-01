@@ -49,10 +49,10 @@ function fakeCopy({ state = 'off' as HelperState, possible = true, works = true 
   return copy;
 }
 
-function setUp({ abilities = fakeAbilities(), copy = fakeCopy(), putsAway = true } = {}) {
+function setUp({ abilities = fakeAbilities(), copy = fakeCopy(), putsAway = true, looksOnly = false } = {}) {
   const changed = vi.fn();
   const { caches, addressesIn } = fakeCaches();
-  const room = new Storeroom(abilities, copy as unknown as OfflineCopy, { putsAway, caches, onChange: changed });
+  const room = new Storeroom(abilities, copy as unknown as OfflineCopy, { putsAway, looksOnly, caches, onChange: changed });
   return { room, abilities, copy, changed, caches, addressesIn };
 }
 
@@ -60,6 +60,13 @@ const total = 32 + ALL.reduce((sum, name) => sum + MODELS[name].megabytes, 0);
 
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined));
 afterEach(() => void vi.restoreAllMocks());
+
+test('whoever only looks leaves it to the other list on the page to bring the island up to date', async () => {
+  const { room, copy } = setUp({ looksOnly: true });
+  await room.look();
+  expect(copy.look).toHaveBeenCalledOnce();
+  expect(copy.refresh).not.toHaveBeenCalled();
+});
 
 describe('everything that can be downloaded', () => {
   test('is the island itself and what it can learn', () => {

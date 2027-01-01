@@ -19,7 +19,7 @@ You can also practice with it. Say "practice an interview" and the turtle asks a
 
 There is no account, no server and no API key. Everything you see and hear is made by code while you watch. The island uses no 3D models, no textures and no sound files.
 
-The project also has a [website](https://listening-island.vercel.app). It shows what happens when you say something, plays the film and offers every download in one place.
+The project also has a [website](https://listening-island.vercel.app). The island lives behind that page too. You can wake the turtle there, and it stays beside the text while you read, looks where you point and answers. The page takes on the colors of whatever sky you ask for. A device that cannot draw the island, or a visitor who prefers less movement, gets the same page with pictures and short films.
 
 The caption under each picture is what you say to get there.
 

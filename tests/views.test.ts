@@ -130,3 +130,43 @@ describe('where the camera is', () => {
     expect(camera.position.distanceTo(walker.eye)).toBeLessThan(0.001);
   });
 });
+
+describe('beside the text of a website', () => {
+  const arrived = () => {
+    const place = setting();
+    void place.views.descend();
+    place.run(9);
+    return place;
+  };
+
+  test('the picture glides to where there is room for it, and back', () => {
+    const { views, camera, run } = arrived();
+    expect(camera.view?.enabled ?? false).toBe(false);
+    views.lean = { aside: 0.2, above: 0 };
+    run(0.2);
+    const onTheWay = camera.view?.offsetX ?? 0;
+    expect(onTheWay).toBeLessThan(0);
+    run(4);
+    expect(camera.view?.offsetX).toBeCloseTo(-0.2 * 1440, -1);
+    expect(onTheWay).toBeGreaterThan(camera.view?.offsetX ?? 0);
+    views.lean = null;
+    run(5);
+    expect(camera.view?.enabled).toBe(false);
+  });
+
+  test('takes the place of the room that the title needs', () => {
+    const { views, camera, run } = setting(390, 844);
+    views.lean = { aside: 0, above: 0.25 };
+    run(5);
+    expect(camera.view?.offsetY).toBeCloseTo(0.25 * 844, -1);
+    expect(camera.view?.offsetX).toBeCloseTo(0, 0);
+  });
+
+  test('is there at once for people who get dizzy', () => {
+    const { views, camera, run } = arrived();
+    views.still = true;
+    views.lean = { aside: -0.2, above: 0 };
+    run(1 / 30);
+    expect(camera.view?.offsetX).toBeCloseTo(0.2 * 1440, 0);
+  });
+});
